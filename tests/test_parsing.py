@@ -621,7 +621,9 @@ def test_parse_alerted_and_deadline_and_last() -> None:
     assert p.parse_value(p.Kind.ALARM_VEHICLES_ALERTED, '{"count": -1}') is None
     assert p.parse_value(p.Kind.DEADLINE, "4") == 4
     assert p.parse_value(p.Kind.DEADLINE, "x") is None
-    last = p.parse_value(p.Kind.ALARM_LAST, '{"keyword": "B1", "category": "einsatz", "alarm_time": "2026-11-01T10:00:00Z"}')
+    last = p.parse_value(
+        p.Kind.ALARM_LAST, '{"keyword": "B1", "category": "einsatz", "alarm_time": "2026-11-01T10:00:00Z"}'
+    )
     assert last["keyword"] == "B1" and last["alarm_time"] is not None
 
 

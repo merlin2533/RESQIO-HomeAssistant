@@ -144,7 +144,10 @@ def _build(hub: ResqioHub, slug: str, key: str, kind: Kind, ident: str) -> list[
             ResqioSummaryCalendar(hub, slug),
         ]
     if kind is Kind.EXERCISES_UPCOMING:
-        return [ResqioCalendar(hub, slug, key, kind, translation_key="exercises_calendar"), ResqioSummaryCalendar(hub, slug)]
+        return [
+            ResqioCalendar(hub, slug, key, kind, translation_key="exercises_calendar"),
+            ResqioSummaryCalendar(hub, slug),
+        ]
     if kind is Kind.RESERVATIONS_ALL:
         return [
             ResqioCalendar(hub, slug, key, kind, translation_key="reservations_all"),

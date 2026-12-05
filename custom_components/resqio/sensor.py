@@ -168,8 +168,24 @@ def _build(hub: ResqioHub, slug: str, key: str, kind: Kind, ident: str) -> list[
 
         case Kind.ALARM_LAST:
             return [
-                ResqioSensor(hub, slug, key, _field("keyword"), field="keyword", translation_key="last_keyword", icon="mdi:history"),
-                ResqioSensor(hub, slug, key, _field("category"), field="category", translation_key="last_category", icon="mdi:tag-outline"),
+                ResqioSensor(
+                    hub,
+                    slug,
+                    key,
+                    _field("keyword"),
+                    field="keyword",
+                    translation_key="last_keyword",
+                    icon="mdi:history",
+                ),
+                ResqioSensor(
+                    hub,
+                    slug,
+                    key,
+                    _field("category"),
+                    field="category",
+                    translation_key="last_category",
+                    icon="mdi:tag-outline",
+                ),
                 ResqioSensor(
                     hub,
                     slug,
