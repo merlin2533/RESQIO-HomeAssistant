@@ -110,7 +110,9 @@ class ResqioEntity(Entity):
 
     @property
     def available(self) -> bool:
-        return self._hub.connected and self._raw is not None
+        # Letzter Wert bleibt stehen, auch waehrend einer Unterbrechung: ein Wechsel auf "nicht verfuegbar"
+        # und zurueck liesse Automationen (aus -> an) ausloesen oder verpassen. Die Verbindung zeigt der Diagnose-Sensor.
+        return self._raw is not None
 
 
 DIAGNOSTIC_PREFIX = "diagnostic"
