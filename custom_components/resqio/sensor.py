@@ -77,8 +77,9 @@ class ResqioSensor(ResqioStateMixin, ResqioEntity, SensorEntity):
         attributes: Callable[[Any], dict[str, Any]] | None = None,
         icon: str | None = None,
         enabled_default: bool = True,
+        vehicle: tuple[str, str] | None = None,
     ) -> None:
-        super().__init__(hub, slug, key, field=field, translation_key=translation_key, name=name)
+        super().__init__(hub, slug, key, field=field, translation_key=translation_key, name=name, vehicle=vehicle)
         self._attr_entity_registry_enabled_default = enabled_default
         self._extract = extract
         self._attributes_fn = attributes
@@ -251,7 +252,8 @@ def _build(hub: ResqioHub, slug: str, key: str, kind: Kind, ident: str) -> list[
                     slug,
                     key,
                     _fms_label,
-                    name=f"{display} FMS",
+                    name="FMS-Status",
+                    vehicle=(ident, display),
                     attributes=lambda v: {"fms": v.fms, "fahrzeug": v.name} if isinstance(v, FmsValue) else {},
                     icon="mdi:car-emergency",
                 )
@@ -284,19 +286,8 @@ def _build(hub: ResqioHub, slug: str, key: str, kind: Kind, ident: str) -> list[
             ]
 
         case Kind.MAINTENANCE_CATEGORY:
-            category = value.get("name") if isinstance(value, dict) and value.get("name") else humanize_slug(ident)
-            return [
-                ResqioSensor(
-                    hub,
-                    slug,
-                    key,
-                    _category_count,
-                    name=f"Wartungen offen: {category}",
-                    state_class=SensorStateClass.MEASUREMENT,
-                    attributes=lambda _v, c=category: {"kategorie": c, "kategorie_slug": ident},
-                    icon="mdi:wrench-clock",
-                )
-            ]
+            # Keine Einzelwerte je Kategorie: nur die Gesamtzahl wird angezeigt.
+            return []
 
         case Kind.EVENT_NEXT:
             return [

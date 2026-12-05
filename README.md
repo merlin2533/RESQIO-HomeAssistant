@@ -99,10 +99,10 @@ Ihr Administrator wählt in RESQIO, welche Daten gesendet werden. Nicht freigege
 |---|---|
 | Alarm | Alarm aktiv, Stichwort, Alarmzeit, Kategorie, **letzter Alarm** (bleibt bis zum nächsten stehen) |
 | Einsatz | Einsatzort, Position auf der Karte, Alarmtext |
-| Fahrzeuge | Dauerstatus (FMS) je Fahrzeug, **alarmierte Fahrzeuge**, Anzahl ausgerückt |
+| Fahrzeuge | **Je Fahrzeug ein eigenes Gerät** mit Dauerstatus (FMS) und Reservierungskalender, **alarmierte Fahrzeuge**, Anzahl ausgerückt |
 | Personal | nur Zahlen: Zusagen, Absagen, anwesend |
-| Wartung und Mängel | Anzahl offener Wartungen und Mängel, nach Kategorie |
-| Veranstaltungen und Übungen | Kalender *Veranstaltungen*, Kalender *Übungen* und der Sammelkalender **Alle Termine** (Veranstaltungen, Übungen, Reservierungen). Übungen erscheinen nur, wenn der Administrator sie für alle Zugänge der Wehr freigegeben hat. |
+| Wartung und Mängel | Gesamtzahl offener Wartungen, Anzahl offener Mängel (nach Kategorie und Schweregrad) |
+| Veranstaltungen und Übungen | Kalender *Veranstaltungen*, Kalender *Übungen und BSW* (inklusive geplanter Brandsicherheitswachen) und der Sammelkalender **Alle Termine** (Veranstaltungen, Übungen, Reservierungen). Übungen erscheinen nur, wenn der Administrator sie für alle Zugänge der Wehr freigegeben hat. |
 | Fristen | Nur Zahlen: überfällige Wartungen, offene Rückrufe, überfällige Ausleihen |
 | Kameras | Die im RESQIO-Alarmmonitor eingerichteten Kameras (MJPEG und HLS) als Kamera-Entitäten. Standardmäßig **aus**: Die Stream-Adresse kann Zugangsdaten enthalten, der Administrator muss die Gruppe ausdrücklich freigeben. |
 | Reservierungen | Kalender je Fahrzeug und für die ganze Wehr |
