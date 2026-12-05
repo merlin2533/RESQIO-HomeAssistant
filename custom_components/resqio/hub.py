@@ -48,6 +48,8 @@ MAX_READINGS = 1000
 STALE_SWEEP_SECONDS = 30
 # Bei abgelehnter Anmeldung nur noch selten erneut versuchen (z. B. kurzer ACL-Neuladen des Brokers).
 AUTH_RETRY_SECONDS = 600
+# Im laufenden Betrieb erst nach so vielen Ablehnungen in Folge die Neukopplung anstossen.
+AUTH_REJECTIONS_BEFORE_REAUTH = 2
 # MQTT-Reasoncodes fuer ungueltige Zugangsdaten bzw. nicht autorisiert (MQTT 3.1.1 / 5).
 _AUTH_FAILURE_CODES = {4, 5, 134, 135}
 
@@ -161,6 +163,8 @@ class ResqioHub:
         self._replay_guard = ReplayGuard()
         self._outage_unsub: CALLBACK_TYPE | None = None
         self._sweep_unsub: CALLBACK_TYPE | None = None
+        self._cap_warned = False
+        self._auth_rejections = 0
         # Schluessel, die seit dem letzten Verbinden erneut eingetroffen sind.
         self._seen: set[tuple[str, str]] = set()
         # Lokale Empfangszeit je Topic (Heartbeat darf nicht von der Uhr des Servers abhaengen).
@@ -316,9 +320,15 @@ class ResqioHub:
     @callback
     def _handle_auth_failure(self) -> None:
         already = self.auth_failed
-        self.auth_failed = True
+        self._auth_rejections += 1
         self._set_connected(False)
         self._first_result.set()
+        # Eine einzelne Ablehnung kann ein kurzer ACL-Neuladen des Brokers sein: erst nach mehreren
+        # aufeinanderfolgenden Ablehnungen (bzw. beim ersten Verbinden sofort) die Neukopplung anstossen.
+        threshold = 1 if self.last_connected_at is None else AUTH_REJECTIONS_BEFORE_REAUTH
+        if self._auth_rejections < threshold:
+            return
+        self.auth_failed = True
         if not already and self._on_auth_failed is not None:
             self._on_auth_failed()
 
@@ -329,6 +339,7 @@ class ResqioHub:
         self.connected = connected
         if connected:
             self.auth_failed = False
+            self._auth_rejections = 0
             if self.last_connected_at is not None:
                 self.reconnect_count += 1
             self.last_connected_at = dt_util.utcnow()
@@ -356,6 +367,7 @@ class ResqioHub:
         self._outage_unsub = None
         if self.connected or self.auth_failed:
             return
+        self._expire_alarm_state()
         ir.async_create_issue(
             self.hass,
             DOMAIN,
@@ -365,6 +377,17 @@ class ResqioHub:
             translation_key="long_outage",
             translation_placeholders={"host": self.settings.broker_host},
         )
+
+    @callback
+    def _expire_alarm_state(self) -> None:
+        """Nach langem Ausfall gilt kein Alarm mehr als aktiv (sonst blieben Licht und Tore im Alarmzustand)."""
+        changed = False
+        for key, reading in list(self.readings.items()):
+            if reading.kind in (Kind.ALARM_STATE, Kind.VEHICLE_ALERTED) and reading.value is True:
+                self.readings[key] = dataclasses.replace(reading, value=False)
+                changed = True
+        if changed:
+            async_dispatcher_send(self.hass, signal_update(self.entry_id), None, None)
 
     @callback
     def _clear_outage_issue(self) -> None:
@@ -397,7 +420,11 @@ class ResqioHub:
             async_dispatcher_send(self.hass, signal_alarm_event(self.entry_id), reading.slug, reading.value)
 
         previous = self.readings.get(key)
-        if previous is None and len(self.readings) >= MAX_READINGS:
+        cap = MAX_READINGS * max(1, len(self.settings.departments))
+        if previous is None and len(self.readings) >= cap:
+            if not self._cap_warned:
+                self._cap_warned = True
+                _LOGGER.warning("RESQIO: Obergrenze von %s Topics erreicht, weitere werden ignoriert", cap)
             return
         self.readings[key] = reading
         if previous is None and reading.value is not None:

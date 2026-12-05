@@ -23,6 +23,12 @@ trigger:
     attribute: fms
     from: [3, 4, 7, 8]
     to: [1, 2]
+  # Schließt der Einsatz, meldet RESQIO für das Fahrzeug keinen Status mehr (der häufigste Weg zurück).
+  - trigger: state
+    entity_id: !input fahrzeug_status
+    attribute: fms
+    from: [3, 4, 7, 8]
+    to: null
 
 action:
   - alias: Aktion ausführen

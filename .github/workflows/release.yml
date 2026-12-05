@@ -30,7 +30,7 @@ jobs:
         with:
           python-version: "3.13"
       - name: Installation
-        run: pip install ruff pytest pyyaml jinja2 homeassistant paho-mqtt numpy
+        run: pip install ruff pytest pyyaml jinja2 homeassistant paho-mqtt numpy PyTurboJPEG
       - name: Ruff
         run: |
           ruff check .
@@ -38,9 +38,16 @@ jobs:
       - name: pytest
         run: pytest -q
 
+  hassfest:
+    name: Hassfest
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: home-assistant/actions/hassfest@master
+
   release:
     name: Version, Tag und Release
-    needs: tests
+    needs: [tests, hassfest]
     runs-on: ubuntu-24.04
     # Schutz gegen Schleifen: der Versions-Commit traegt [skip ci] und stammt vom Bot.
     if: >-

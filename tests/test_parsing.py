@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 import resqio_parsing as p
+import yaml
 
 ROOT = "HomeAssistant"
 
@@ -652,14 +653,30 @@ def test_camera_topic_and_payload() -> None:
 
 
 def test_every_translation_key_has_a_name() -> None:
-    """Jeder im Code verwendete translation_key braucht einen Namen, sonst heissen Entitaeten wie das Geraet."""
+    """Jeder verwendete translation_key braucht einen Namen in strings.json, de.json und en.json."""
     base = Path(__file__).resolve().parents[1] / "custom_components" / "resqio"
-    translations = json.loads((base / "translations" / "de.json").read_text(encoding="utf-8"))
-    names = {key for platform in translations["entity"].values() for key in platform} | set(translations["issues"])
     used = set()
     for path in base.glob("*.py"):
         used |= set(re.findall(r'translation_key="([a-z_]+)"', path.read_text(encoding="utf-8")))
-    assert used - names == set()
+    used |= {f"deadline_{key}" for key in p.DEADLINE_KEYS}
+    used |= {f"statistic_{key}" for key in p.STATISTICS_KEYS}
+    used |= {f"personnel_{key}" for key in p.PERSONNEL_METRICS}
+    used |= {
+        f"derived_{key}"
+        for key in (
+            "fleet_ready",
+            "fleet_busy",
+            "fleet_not_ready",
+            "alarm_minutes",
+            "next_event",
+            "next_exercise",
+            "events_today",
+        )
+    }
+    for name in ("strings.json", "translations/de.json", "translations/en.json"):
+        translations = json.loads((base / name).read_text(encoding="utf-8"))
+        names = {key for platform in translations["entity"].values() for key in platform} | set(translations["issues"])
+        assert used - names == set(), name
 
 
 def test_vehicle_alerted_and_last_topics() -> None:
@@ -743,3 +760,24 @@ def test_fleet_counts_next_start_and_today() -> None:
     assert p.next_start([items, None], now)["title"] == "bald"
     assert p.next_start([[], None], now) is None
     assert p.count_today([items], now.date(), UTC) == 2
+
+
+def test_camera_blocklist_covers_loopback_and_supervisor_network() -> None:
+    assert p.is_blocked_camera_url("http://127.0.0.1:8123/api")
+    assert p.is_blocked_camera_url("http://localhost/x")
+    assert p.is_blocked_camera_url("http://172.30.32.2/supervisor")
+    assert not p.is_blocked_camera_url("http://192.168.1.50/stream")
+
+
+def test_blueprints_are_valid_yaml_with_allowed_trigger_keys() -> None:
+    yaml.add_multi_constructor("!", lambda _l, _s, _n: None, Loader=yaml.SafeLoader)
+    allowed_calendar = {"trigger", "platform", "event", "entity_id", "offset", "id", "alias"}
+    folder = Path(__file__).resolve().parents[1] / "blueprints" / "automation" / "resqio"
+    files = sorted(folder.glob("*.yaml"))
+    assert files
+    for path in files:
+        data = yaml.load(path.read_text(encoding="utf-8"), Loader=yaml.SafeLoader)
+        assert "blueprint" in data and data.get("trigger"), path.name
+        for trigger in data["trigger"]:
+            if trigger.get("trigger") == "calendar":
+                assert set(trigger) <= allowed_calendar, (path.name, set(trigger) - allowed_calendar)

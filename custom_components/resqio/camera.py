@@ -7,7 +7,10 @@ Einzelbilder (erstes JPEG im Stream), HLS wird ueber die Stream-Integration von 
 from __future__ import annotations
 
 import asyncio
+import ipaddress
+import socket
 from typing import Any
+from urllib.parse import urlsplit
 
 import aiohttp
 from homeassistant.components.camera import Camera, CameraEntityFeature
@@ -19,10 +22,27 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .entity import ResqioEntity, async_setup_dynamic
 from .hub import ResqioHub
-from .parsing import Kind, first_jpeg, is_blocked_camera_url
+from .parsing import Kind, first_jpeg, is_blocked_camera_address, is_blocked_camera_url
 
 FRAME_TIMEOUT_SECONDS = 10
 MAX_FRAME_BYTES = 2_000_000
+
+
+async def resolves_to_blocked(url: str) -> bool:
+    """True, wenn der Hostname der Adresse auf eine gesperrte Adresse aufloest (DNS-Umgehung der Sperrliste)."""
+    host = urlsplit(url).hostname
+    if not host:
+        return True
+    try:
+        ipaddress.ip_address(host)
+        return False  # Literale Adressen prueft is_blocked_camera_url bereits.
+    except ValueError:
+        pass
+    try:
+        infos = await asyncio.get_running_loop().getaddrinfo(host, None, type=socket.SOCK_STREAM)
+    except OSError:
+        return True
+    return any(is_blocked_camera_address(ipaddress.ip_address(info[4][0])) for info in infos)
 
 
 class ResqioCamera(ResqioEntity, Camera):
@@ -50,7 +70,12 @@ class ResqioCamera(ResqioEntity, Camera):
 
     async def stream_source(self) -> str | None:
         info = self._info()
-        if not info or info["type"] != "hls" or is_blocked_camera_url(info["url"]):
+        if (
+            not info
+            or info["type"] != "hls"
+            or is_blocked_camera_url(info["url"])
+            or await resolves_to_blocked(info["url"])
+        ):
             return None
         return str(info["url"])
 
@@ -68,7 +93,7 @@ class ResqioCamera(ResqioEntity, Camera):
         info = self._info()
         if not info or info["type"] != "mjpeg":
             return None
-        if is_blocked_camera_url(info["url"]):
+        if is_blocked_camera_url(info["url"]) or await resolves_to_blocked(info["url"]):
             return None
         session = async_get_clientsession(self.hass)
         try:

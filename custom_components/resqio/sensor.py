@@ -14,7 +14,15 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
-from .entity import ResqioDiagnosticEntity, ResqioEntity, ResqioStateMixin, async_setup_dynamic, jsonable, vehicle_label
+from .entity import (
+    ResqioDiagnosticEntity,
+    ResqioEntity,
+    ResqioStateMixin,
+    async_setup_dynamic,
+    jsonable,
+    vehicle_label,
+    vehicle_ready,
+)
 from .hub import ResqioHub
 from .parsing import (
     MAX_STATE_LENGTH,
@@ -292,6 +300,8 @@ def _build(hub: ResqioHub, slug: str, key: str, kind: Kind, ident: str) -> list[
             ]
 
         case Kind.VEHICLE_LAST:
+            if not vehicle_ready(hub, slug, ident):
+                return []
             label = (ident, vehicle_label(hub, slug, ident))
             return [
                 ResqioSensor(
@@ -324,7 +334,7 @@ def _build(hub: ResqioHub, slug: str, key: str, kind: Kind, ident: str) -> list[
                     key,
                     _identity,
                     translation_key=f"statistic_{ident}",
-                    state_class=SensorStateClass.TOTAL,
+                    state_class=SensorStateClass.TOTAL_INCREASING,
                     icon="mdi:counter",
                 )
             ]

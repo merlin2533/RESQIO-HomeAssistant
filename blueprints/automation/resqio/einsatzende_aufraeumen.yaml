@@ -44,6 +44,10 @@ action:
     then:
       - delay:
           minutes: "{{ wartezeit | int(0) }}"
+  # Hat in der Wartezeit ein neuer Alarm begonnen, wird nicht aufgeräumt.
+  - condition: state
+    entity_id: !input alarm_sensor
+    state: "off"
   - alias: Aktion ausführen
     sequence: !input aktion
 

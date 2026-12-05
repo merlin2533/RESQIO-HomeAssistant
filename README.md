@@ -86,7 +86,7 @@ Haben Sie mehrere Feuerwehren freigegeben, erscheint für jede ein eigenes Gerä
 
 ## Verbindung und Zuverlässigkeit
 
-- **Werte bleiben bei Unterbrechungen stehen.** Bricht die Verbindung ab, behalten die Entitäten ihren letzten Wert. Ob die Verbindung steht, zeigt der Sensor *Verbindung*. Dadurch lösen Automationen nach einem Verbindungsabbruch nicht erneut aus, und ein Alarm, der während einer kurzen Unterbrechung beginnt, wird beim Wiederverbinden nachgeliefert. Was RESQIO beim Wiederverbinden nicht mehr meldet, wird nach 30 Sekunden verworfen.
+- **Werte bleiben bei Unterbrechungen stehen.** Bricht die Verbindung ab, behalten die Entitäten ihren letzten Wert. Ob die Verbindung steht, zeigt der Sensor *Verbindung*. Dadurch lösen Automationen nach einem Verbindungsabbruch nicht erneut aus, und ein Alarm, der während einer kurzen Unterbrechung beginnt, wird beim Wiederverbinden nachgeliefert. Was RESQIO beim Wiederverbinden nicht mehr meldet, wird nach 30 Sekunden verworfen. **Nach einem langen Ausfall** (mehr als 10 Minuten ohne Verbindung) gilt kein Alarm mehr als aktiv: „Alarm aktiv“ und „Alarmiert“ springen auf aus, damit Licht und Tore nicht dauerhaft im Alarmzustand bleiben.
 - **Zeitangaben ohne Zeitzone** (z. B. von älteren RESQIO-Versionen) werden als UTC gelesen; aktuelle Versionen senden die Zone mit.
 - **Heartbeat:** *Bridge online* ist „an“, solange RESQIO seinen Heartbeat sendet (höchstens 2 Minuten alt, nach der Empfangszeit in Home Assistant) und die Verbindung steht, sonst „aus“. Eine fehlerhafte Uhr des Servers spielt keine Rolle.
 
