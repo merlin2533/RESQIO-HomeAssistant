@@ -179,6 +179,12 @@ def test_fms_out_of_range_or_broken(text: str) -> None:
     assert p.parse_fms(text) is None
 
 
+def test_parse_fms_vehicle_without_status() -> None:
+    value = p.parse_fms('{"name": "1/44"}')
+    assert value is not None and value.fms is None and value.name == "1/44" and value.label == "Kein Status"
+    assert p.parse_fms('{"fms": 99, "name": "X"}') is None
+
+
 def test_fms_labels_match_resqio_definitions() -> None:
     assert p.FMS_LABELS == {
         1: "Einsatzbereit über Funk",

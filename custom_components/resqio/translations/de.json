@@ -167,6 +167,9 @@
       },
       "deadline_loans_overdue": {
         "name": "Ausleihen überfällig"
+      },
+      "last_text": {
+        "name": "Letzter Alarm: Text"
       }
     },
     "device_tracker": {

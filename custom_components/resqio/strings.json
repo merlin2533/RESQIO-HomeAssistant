@@ -167,6 +167,9 @@
       },
       "deadline_loans_overdue": {
         "name": "Overdue loans"
+      },
+      "last_text": {
+        "name": "Last alarm: text"
       }
     },
     "device_tracker": {

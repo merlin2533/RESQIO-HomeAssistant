@@ -119,7 +119,7 @@ class InvalidSettings(ValueError):
 
 @dataclass(frozen=True, slots=True)
 class FmsValue:
-    fms: int
+    fms: int | None
     label: str
     name: str | None
 
@@ -336,6 +336,9 @@ def parse_fms(text: str) -> FmsValue | None:
             return None
         name = _clean_text(str(data.get("name") or "")) or None
         number = _as_int(data.get("fms"))
+        if number is None and name is not None and "fms" not in data:
+            # Fahrzeug ohne aktuellen Status (kein offener Einsatz): trotzdem anlegen.
+            return FmsValue(fms=None, label="Kein Status", name=name)
     else:
         number = parse_count(raw)
     if number is None or number not in FMS_LABELS:
@@ -352,6 +355,7 @@ def parse_alarm_active(text: str) -> dict[str, Any] | None:
         "keyword": _clean_text(str(data.get("keyword") or "")) or None,
         "category": _clean_text(str(data.get("category") or "")) or None,
         "alarm_time": parse_datetime(data.get("alarm_time")),
+        "text": _clean_text(str(data.get("text") or "")) or None,
     }
 
 
