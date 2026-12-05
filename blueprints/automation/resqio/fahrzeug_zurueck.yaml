@@ -1,0 +1,31 @@
+blueprint:
+  name: RESQIO – Fahrzeug ist zurück
+  description: >-
+    Führt eine Aktion aus, sobald ein Fahrzeug nach dem Einsatz wieder einsatzbereit ist (FMS-Status 1 oder 2,
+    vorher Status 3, 4, 7 oder 8). Zum Beispiel das Tor der Halle schließen oder das Licht der Halle ausschalten.
+    Legen Sie die Automation je Fahrzeug an.
+  domain: automation
+  input:
+    fahrzeug_status:
+      name: Fahrzeugstatus-Sensor
+      description: Sensor „FMS-Status“ am Gerät des Fahrzeugs.
+      selector:
+        entity:
+          domain: sensor
+    aktion:
+      name: Aktion
+      selector:
+        action:
+
+trigger:
+  - trigger: state
+    entity_id: !input fahrzeug_status
+    attribute: fms
+    from: [3, 4, 7, 8]
+    to: [1, 2]
+
+action:
+  - alias: Aktion ausführen
+    sequence: !input aktion
+
+mode: single

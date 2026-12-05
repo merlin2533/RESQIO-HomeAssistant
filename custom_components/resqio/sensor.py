@@ -3,18 +3,29 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, SensorStateClass
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.util import dt as dt_util
 
 from .entity import ResqioDiagnosticEntity, ResqioEntity, ResqioStateMixin, async_setup_dynamic, jsonable, vehicle_label
 from .hub import ResqioHub
-from .parsing import MAX_STATE_LENGTH, PERSONNEL_METRICS, FmsValue, Kind, humanize_slug
+from .parsing import (
+    MAX_STATE_LENGTH,
+    PERSONNEL_METRICS,
+    FmsValue,
+    Kind,
+    count_today,
+    fleet_counts,
+    humanize_slug,
+    next_start,
+)
 
 
 def _field(name: str) -> Callable[[Any], Any]:
@@ -305,6 +316,19 @@ def _build(hub: ResqioHub, slug: str, key: str, kind: Kind, ident: str) -> list[
                 ),
             ]
 
+        case Kind.STATISTIC:
+            return [
+                ResqioSensor(
+                    hub,
+                    slug,
+                    key,
+                    _identity,
+                    translation_key=f"statistic_{ident}",
+                    state_class=SensorStateClass.TOTAL,
+                    icon="mdi:counter",
+                )
+            ]
+
         case Kind.PERSONNEL if ident in PERSONNEL_METRICS:
             return [
                 ResqioSensor(
@@ -459,9 +483,173 @@ def _build(hub: ResqioHub, slug: str, key: str, kind: Kind, ident: str) -> list[
     return []
 
 
+class ResqioDerivedSensor(ResqioEntity, SensorEntity):
+    """Wert, der aus mehreren Topics berechnet wird (Fahrzeugstaerke, Alarmdauer, naechster Termin).
+
+    Wird je Wehr sofort angelegt; der Schluessel beginnt mit `derived/` und wird bei der
+    Wiederherstellung aus der Registry uebersprungen (kein Topic).
+    """
+
+    def __init__(
+        self,
+        hub: ResqioHub,
+        slug: str,
+        name: str,
+        compute: Callable[[ResqioHub, str], Any],
+        *,
+        device_class: SensorDeviceClass | None = None,
+        unit: str | None = None,
+        state_class: SensorStateClass | None = None,
+        icon: str | None = None,
+        attributes: Callable[[ResqioHub, str], dict[str, Any]] | None = None,
+    ) -> None:
+        super().__init__(hub, slug, f"derived/{name}", translation_key=f"derived_{name}")
+        self._compute = compute
+        self._attributes_fn = attributes
+        self._attr_device_class = device_class
+        self._attr_native_unit_of_measurement = unit
+        self._attr_state_class = state_class
+        self._attr_icon = icon
+
+    @property
+    def available(self) -> bool:
+        return True
+
+    @property
+    def native_value(self) -> Any:
+        return self._compute(self._hub, self._slug)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any] | None:
+        return self._attributes_fn(self._hub, self._slug) if self._attributes_fn else None
+
+    @callback
+    def _handle_update(self, slug: str | None, key: str | None) -> None:
+        if slug is None or slug == self._slug:
+            self.async_write_ha_state()
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        # Alarmdauer und "naechster Termin" aendern sich mit der Zeit, nicht nur mit Nachrichten.
+        self.async_on_remove(async_track_time_interval(self.hass, self._tick, timedelta(minutes=1)))
+
+    @callback
+    def _tick(self, _now: datetime) -> None:
+        self.async_write_ha_state()
+
+
+def _fleet_values(hub: ResqioHub, slug: str) -> list[FmsValue]:
+    return [
+        r.value
+        for (s, _k), r in hub.readings.items()
+        if s == slug and r.kind is Kind.VEHICLE_FMS and isinstance(r.value, FmsValue)
+    ]
+
+
+def _fleet(name: str) -> Callable[[ResqioHub, str], int | None]:
+    def compute(hub: ResqioHub, slug: str) -> int | None:
+        values = _fleet_values(hub, slug)
+        return fleet_counts(values)[name] if values else None
+
+    return compute
+
+
+def _alarm_minutes(hub: ResqioHub, slug: str) -> int | None:
+    state = hub.reading(slug, "alarm/state")
+    active = hub.reading(slug, "alarm/active")
+    if state is None or state.value is not True or active is None or not isinstance(active.value, dict):
+        return 0 if state is not None and state.value is False else None
+    started = active.value.get("alarm_time")
+    if not isinstance(started, datetime):
+        return None
+    return max(0, int((dt_util.utcnow() - started).total_seconds() // 60))
+
+
+def _event_lists(hub: ResqioHub, slug: str, *keys: str) -> list[list[dict[str, Any]] | None]:
+    out: list[list[dict[str, Any]] | None] = []
+    for key in keys:
+        reading = hub.reading(slug, key)
+        out.append(reading.value if reading is not None and isinstance(reading.value, list) else None)
+    return out
+
+
+def _next_item(*keys: str) -> Callable[[ResqioHub, str], datetime | None]:
+    def compute(hub: ResqioHub, slug: str) -> datetime | None:
+        item = next_start(_event_lists(hub, slug, *keys), dt_util.utcnow())
+        return item["start"] if item else None
+
+    return compute
+
+
+def _next_item_attrs(*keys: str) -> Callable[[ResqioHub, str], dict[str, Any]]:
+    def attrs(hub: ResqioHub, slug: str) -> dict[str, Any]:
+        item = next_start(_event_lists(hub, slug, *keys), dt_util.utcnow())
+        return {"titel": item.get("title"), "ort": item.get("location")} if item else {}
+
+    return attrs
+
+
+def _today_count(hub: ResqioHub, slug: str) -> int | None:
+    lists = _event_lists(hub, slug, "events/upcoming", "exercises/upcoming")
+    if all(item is None for item in lists):
+        return None
+    return count_today(lists, dt_util.now().date(), dt_util.DEFAULT_TIME_ZONE)
+
+
+def _derived_sensors(hub: ResqioHub, slug: str) -> list[Entity]:
+    return [
+        ResqioDerivedSensor(
+            hub, slug, "fleet_ready", _fleet("ready"), state_class=SensorStateClass.MEASUREMENT, icon="mdi:fire-truck"
+        ),
+        ResqioDerivedSensor(
+            hub, slug, "fleet_busy", _fleet("busy"), state_class=SensorStateClass.MEASUREMENT, icon="mdi:fire-truck"
+        ),
+        ResqioDerivedSensor(
+            hub,
+            slug,
+            "fleet_not_ready",
+            _fleet("not_ready"),
+            state_class=SensorStateClass.MEASUREMENT,
+            icon="mdi:car-wrench",
+        ),
+        ResqioDerivedSensor(
+            hub,
+            slug,
+            "alarm_minutes",
+            _alarm_minutes,
+            unit="min",
+            state_class=SensorStateClass.MEASUREMENT,
+            icon="mdi:timer-outline",
+        ),
+        ResqioDerivedSensor(
+            hub,
+            slug,
+            "next_event",
+            _next_item("events/upcoming", "exercises/upcoming"),
+            device_class=SensorDeviceClass.TIMESTAMP,
+            attributes=_next_item_attrs("events/upcoming", "exercises/upcoming"),
+            icon="mdi:calendar-clock",
+        ),
+        ResqioDerivedSensor(
+            hub,
+            slug,
+            "next_exercise",
+            _next_item("exercises/upcoming"),
+            device_class=SensorDeviceClass.TIMESTAMP,
+            attributes=_next_item_attrs("exercises/upcoming"),
+            icon="mdi:school-outline",
+        ),
+        ResqioDerivedSensor(
+            hub, slug, "events_today", _today_count, state_class=SensorStateClass.MEASUREMENT, icon="mdi:calendar-today"
+        ),
+    ]
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback) -> None:
     hub: ResqioHub = entry.runtime_data
     diagnostics: list[Entity] = [ResqioLastMessageSensor(hub, dept.slug) for dept in hub.settings.departments]
+    for dept in hub.settings.departments:
+        diagnostics.extend(_derived_sensors(hub, dept.slug))
     diagnostics.append(ResqioReconnectSensor(hub, hub.settings.departments[0].slug))
     async_add_entities(diagnostics)
     await async_setup_dynamic(hass, entry, "sensor", async_add_entities, _build)

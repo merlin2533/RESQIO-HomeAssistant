@@ -1,0 +1,41 @@
+blueprint:
+  name: RESQIO – Pegel über Schwelle
+  description: >-
+    Benachrichtigt, wenn ein von RESQIO gemeldeter Pegel (Sensor „Pegel …“, in cm) eine Schwelle überschreitet.
+    Die Pegel-Sensoren sind in Home Assistant zunächst deaktiviert und müssen unter Entitäten aktiviert werden.
+    In der Aktion stehen {{ pegel }} (Wert in cm) und {{ name }} zur Verfügung.
+  domain: automation
+  input:
+    pegel_sensor:
+      name: Pegel-Sensor
+      selector:
+        entity:
+          domain: sensor
+    schwelle:
+      name: Schwelle (cm)
+      default: 300
+      selector:
+        number:
+          min: 0
+          max: 2000
+          unit_of_measurement: cm
+          mode: box
+    aktion:
+      name: Aktion (Benachrichtigung)
+      selector:
+        action:
+
+trigger:
+  - trigger: numeric_state
+    entity_id: !input pegel_sensor
+    above: !input schwelle
+
+variables:
+  pegel: "{{ trigger.to_state.state }}"
+  name: "{{ trigger.to_state.name }}"
+
+action:
+  - alias: Aktion ausführen
+    sequence: !input aktion
+
+mode: single

@@ -104,10 +104,13 @@ Ihr Administrator wählt in RESQIO, welche Daten gesendet werden. Nicht freigege
 | Alarm | Alarm aktiv, Stichwort, Alarmzeit, Kategorie, **letzter Alarm** (bleibt bis zum nächsten stehen) |
 | Einsatz | Einsatzort, Position auf der Karte, Alarmtext |
 | Fahrzeuge | **Je Fahrzeug ein eigenes Gerät** mit Dauerstatus (FMS) und Reservierungskalender, **alarmierte Fahrzeuge**, Anzahl ausgerückt |
-| Personal | nur Zahlen: Zusagen, Absagen, anwesend |
+| Personal | nur Zahlen: Zusagen, Absagen, anwesend, dazu wie viele der Zugesagten Zugführer, Gruppenführer, Maschinisten und Atemschutzgeräteträger sind |
 | Wartung und Mängel | Gesamtzahl offener Wartungen, Anzahl offener Mängel (nach Kategorie und Schweregrad) |
 | Veranstaltungen und Übungen | Kalender *Veranstaltungen*, Kalender *Übungen und BSW* (inklusive geplanter Brandsicherheitswachen) und der Sammelkalender **Alle Termine** (Veranstaltungen, Übungen, Reservierungen). Übungen erscheinen nur, wenn der Administrator sie für alle Zugänge der Wehr freigegeben hat. |
-| Fristen | Nur Zahlen: überfällige Wartungen, offene Rückrufe, überfällige Ausleihen |
+| Fristen | Nur Zahlen: überfällige Wartungen, in 30 Tagen fällige Wartungen, offene Rückrufe, überfällige Ausleihen |
+| Fahrzeugstärke | *Fahrzeuge einsatzbereit / im Einsatz / nicht einsatzbereit* (aus dem FMS-Status der Fahrzeuge; ohne Status gilt ein Fahrzeug als einsatzbereit) |
+| Termine | *Nächster Termin*, *Nächste Übung* (Zeitpunkt), *Termine heute*; *Alarm seit* (Minuten seit dem Alarm) |
+| Statistik | Einsätze, Übungen und Brandsicherheitswachen dieses Jahr (nur Zahlen) |
 | Kameras | Die im RESQIO-Alarmmonitor eingerichteten Kameras (MJPEG und HLS) als Kamera-Entitäten. Standardmäßig **aus**: Die Stream-Adresse kann Zugangsdaten enthalten, der Administrator muss die Gruppe ausdrücklich freigeben. |
 | Reservierungen | Kalender je Fahrzeug und für die ganze Wehr |
 | Weiteres | Pegelstände, Neuigkeiten, Straßensperren, kommende Veranstaltungen (diese Sensoren sind zunächst **deaktiviert**; aktivieren Sie sie bei Bedarf unter *Geräte & Dienste → RESQIO → Entitäten*) |
@@ -126,6 +129,12 @@ Blueprints sind fertige Automationen. Sie werden **nicht automatisch** installie
 | Gerätehaus-Licht bei Alarm | [![Importieren](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https://raw.githubusercontent.com/merlin2533/RESQIO-HomeAssistant/main/blueprints/automation/resqio/geraetehaus_licht_bei_alarm.yaml) |
 | Licht über KNX bei Alarm | [![Importieren](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https://raw.githubusercontent.com/merlin2533/RESQIO-HomeAssistant/main/blueprints/automation/resqio/licht_ueber_knx_bei_alarm.yaml) |
 | Benachrichtigung bei Alarm (Handy, mit Stichwort-Filter) | [![Importieren](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https://raw.githubusercontent.com/merlin2533/RESQIO-HomeAssistant/main/blueprints/automation/resqio/alarm_benachrichtigung.yaml) |
+| Nach dem Einsatz aufräumen (Licht aus, Tore zu) | [![Importieren](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https://raw.githubusercontent.com/merlin2533/RESQIO-HomeAssistant/main/blueprints/automation/resqio/einsatzende_aufraeumen.yaml) |
+| Fahrzeug ist zurück (Tor schließen, Licht aus) | [![Importieren](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https://raw.githubusercontent.com/merlin2533/RESQIO-HomeAssistant/main/blueprints/automation/resqio/fahrzeug_zurueck.yaml) |
+| Erinnerung an Übung oder Termin | [![Importieren](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https://raw.githubusercontent.com/merlin2533/RESQIO-HomeAssistant/main/blueprints/automation/resqio/uebung_erinnerung.yaml) |
+| Zu wenige Zusagen nach Alarm (Mindeststärke) | [![Importieren](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https://raw.githubusercontent.com/merlin2533/RESQIO-HomeAssistant/main/blueprints/automation/resqio/mindeststaerke_zusagen.yaml) |
+| Kritischer Mangel gemeldet | [![Importieren](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https://raw.githubusercontent.com/merlin2533/RESQIO-HomeAssistant/main/blueprints/automation/resqio/mangel_kritisch_benachrichtigung.yaml) |
+| Pegel über Schwelle | [![Importieren](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https://raw.githubusercontent.com/merlin2533/RESQIO-HomeAssistant/main/blueprints/automation/resqio/pegel_schwelle.yaml) |
 | Ansage mit Stichwort | [![Importieren](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https://raw.githubusercontent.com/merlin2533/RESQIO-HomeAssistant/main/blueprints/automation/resqio/ansage_mit_stichwort.yaml) |
 
 Nach dem Import finden Sie sie unter **Einstellungen → Automatisierungen & Szenen → Blueprints**.
