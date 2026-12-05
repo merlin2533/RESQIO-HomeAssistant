@@ -166,6 +166,64 @@ def _build(hub: ResqioHub, slug: str, key: str, kind: Kind, ident: str) -> list[
                 ),
             ]
 
+        case Kind.ALARM_LAST:
+            return [
+                ResqioSensor(
+                    hub,
+                    slug,
+                    key,
+                    _field("keyword"),
+                    field="keyword",
+                    translation_key="last_keyword",
+                    icon="mdi:history",
+                ),
+                ResqioSensor(
+                    hub,
+                    slug,
+                    key,
+                    _field("category"),
+                    field="category",
+                    translation_key="last_category",
+                    icon="mdi:tag-outline",
+                ),
+                ResqioSensor(
+                    hub,
+                    slug,
+                    key,
+                    _field("alarm_time"),
+                    field="alarm_time",
+                    translation_key="last_alarm_time",
+                    device_class=SensorDeviceClass.TIMESTAMP,
+                ),
+            ]
+
+        case Kind.ALARM_VEHICLES_ALERTED:
+            return [
+                ResqioSensor(
+                    hub,
+                    slug,
+                    key,
+                    _field("count"),
+                    translation_key="vehicles_alerted",
+                    state_class=SensorStateClass.MEASUREMENT,
+                    attributes=lambda value: {"fahrzeuge": value.get("names", [])} if isinstance(value, dict) else {},
+                    icon="mdi:fire-truck",
+                )
+            ]
+
+        case Kind.DEADLINE:
+            return [
+                ResqioSensor(
+                    hub,
+                    slug,
+                    key,
+                    _identity,
+                    translation_key=f"deadline_{ident}",
+                    state_class=SensorStateClass.MEASUREMENT,
+                    icon="mdi:calendar-alert",
+                )
+            ]
+
         case Kind.ALARM_LOCATION:
             return [ResqioSensor(hub, slug, key, _identity, translation_key="location", icon="mdi:map-marker")]
 
