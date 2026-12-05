@@ -1,0 +1,67 @@
+blueprint:
+  name: RESQIO – Zu wenige Zusagen nach Alarm
+  description: >-
+    Prüft eine einstellbare Zeit nach dem Alarm, ob genug Rückmeldungen mit „Komme“ eingegangen sind (Sensor
+    „Zusagen“), und löst eine Aktion aus, wenn die Mindeststärke nicht erreicht ist, zum Beispiel eine
+    Nachalarmierung per Benachrichtigung. Braucht die Datengruppe „Personal-Zahlen“.
+    In der Aktion stehen {{ zusagen }} und {{ minimum }} zur Verfügung.
+  domain: automation
+  input:
+    alarm_sensor:
+      name: Alarm-Sensor
+      description: Binärsensor „Alarm aktiv“ der Wehr.
+      selector:
+        entity:
+          domain: binary_sensor
+    zusagen_sensor:
+      name: Sensor „Zusagen“
+      selector:
+        entity:
+          domain: sensor
+    minimum:
+      name: Mindeststärke (Zusagen)
+      default: 6
+      selector:
+        number:
+          min: 1
+          max: 100
+          mode: box
+    wartezeit:
+      name: Prüfen nach (Minuten)
+      default: 5
+      selector:
+        number:
+          min: 1
+          max: 60
+          unit_of_measurement: min
+          mode: slider
+    aktion:
+      name: Aktion
+      selector:
+        action:
+
+variables:
+  minimum: !input minimum
+  zusagen_sensor: !input zusagen_sensor
+  wartezeit: !input wartezeit
+
+trigger:
+  - trigger: state
+    entity_id: !input alarm_sensor
+    from: "off"
+    to: "on"
+
+action:
+  - delay:
+      minutes: "{{ wartezeit | int(5) }}"
+  - condition: state
+    entity_id: !input alarm_sensor
+    state: "on"
+  - variables:
+      zusagen: "{{ states(zusagen_sensor) | int(0) }}"
+  - condition: template
+    value_template: "{{ zusagen < (minimum | int(0)) }}"
+  - alias: Aktion ausführen
+    sequence: !input aktion
+
+mode: single

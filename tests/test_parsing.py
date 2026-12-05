@@ -714,3 +714,32 @@ def test_camera_url_blocking_and_frame_scan() -> None:
     frame = b"\xff\xd8abc\xff\xd9"
     assert p.first_jpeg(bytearray(b"junk" + frame + b"more")) == frame
     assert p.first_jpeg(bytearray(b"\xff\xd8abc")) is None
+
+
+def test_new_topics_statistics_qualifications_deadline() -> None:
+    assert p.classify_path(("statistics", "missions_year")) == (p.Kind.STATISTIC, "missions_year")
+    assert p.classify_path(("statistics", "unbekannt")) is None
+    assert p.classify_path(("personnel", "qual_atemschutz")) == (p.Kind.PERSONNEL, "qual_atemschutz")
+    assert p.classify_path(("deadlines", "maintenance_due_soon")) == (p.Kind.DEADLINE, "maintenance_due_soon")
+    assert p.parse_value(p.Kind.STATISTIC, "12") == 12
+
+
+def test_fleet_counts_next_start_and_today() -> None:
+    values = [
+        p.FmsValue(fms=None, label="Kein Status", name="A"),
+        p.FmsValue(fms=2, label="x", name="B"),
+        p.FmsValue(fms=3, label="x", name="C"),
+        p.FmsValue(fms=4, label="x", name="D"),
+        p.FmsValue(fms=6, label="x", name="E"),
+        p.FmsValue(fms=5, label="x", name="F"),
+    ]
+    assert p.fleet_counts(values) == {"ready": 2, "busy": 2, "not_ready": 1}
+    now = datetime(2026, 12, 5, 12, tzinfo=UTC)
+    items = [
+        {"title": "alt", "start": now - timedelta(hours=1)},
+        {"title": "spaeter", "start": now + timedelta(days=2)},
+        {"title": "bald", "start": now + timedelta(hours=3)},
+    ]
+    assert p.next_start([items, None], now)["title"] == "bald"
+    assert p.next_start([[], None], now) is None
+    assert p.count_today([items], now.date(), UTC) == 2

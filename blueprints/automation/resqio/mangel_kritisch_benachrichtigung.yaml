@@ -1,0 +1,39 @@
+blueprint:
+  name: RESQIO – Kritischer Mangel gemeldet
+  description: >-
+    Benachrichtigt, sobald RESQIO mindestens einen offenen Mangel mit der Schwere „kritisch“ meldet (oder
+    eine andere Schwelle überschritten wird). In der Aktion steht {{ anzahl }} zur Verfügung.
+  domain: automation
+  input:
+    mangel_sensor:
+      name: "Sensor „Mängel offen: Kritisch“"
+      selector:
+        entity:
+          domain: sensor
+    schwelle:
+      name: Benachrichtigen, wenn mehr als ... Mängel
+      description: Standard 0 = schon beim ersten kritischen Mangel.
+      default: 0
+      selector:
+        number:
+          min: 0
+          max: 50
+          mode: box
+    aktion:
+      name: Aktion (Benachrichtigung)
+      selector:
+        action:
+
+trigger:
+  - trigger: numeric_state
+    entity_id: !input mangel_sensor
+    above: !input schwelle
+
+variables:
+  anzahl: "{{ trigger.to_state.state | int(0) }}"
+
+action:
+  - alias: Aktion ausführen
+    sequence: !input aktion
+
+mode: single

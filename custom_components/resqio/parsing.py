@@ -13,7 +13,7 @@ import ipaddress
 import json
 import re
 import secrets
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -36,8 +36,19 @@ FMS_LABELS: dict[int, str] = {
 }
 
 # Personal-Zusammenfassung (Datengruppe 7): nur Zahlen, keine Namen.
-DEADLINE_KEYS: tuple[str, ...] = ("maintenance_overdue", "recalls_open", "loans_overdue")
-PERSONNEL_METRICS: tuple[str, ...] = ("accepted", "tentative", "declined", "pending", "present")
+DEADLINE_KEYS: tuple[str, ...] = ("maintenance_overdue", "maintenance_due_soon", "recalls_open", "loans_overdue")
+STATISTICS_KEYS: tuple[str, ...] = ("missions_year", "exercises_year", "fire_watches_year")
+PERSONNEL_METRICS: tuple[str, ...] = (
+    "accepted",
+    "tentative",
+    "declined",
+    "pending",
+    "present",
+    "qual_zugfuehrer",
+    "qual_gruppenfuehrer",
+    "qual_maschinist",
+    "qual_atemschutz",
+)
 
 # Alarm-Ereignisse aus `<wehr>/alarm/event` (nicht retained).
 EVENT_NEW = "neu"
@@ -94,6 +105,7 @@ class Kind(StrEnum):
     DEADLINE = "deadline"
     CAMERA = "camera"
     VEHICLE_ALERTED = "vehicle_alerted"
+    STATISTIC = "statistic"
     VEHICLE_LAST = "vehicle_last"
     VEHICLE_FMS = "vehicle_fms"
     PERSONNEL = "personnel"
@@ -182,6 +194,8 @@ def classify_path(parts: tuple[str, ...]) -> tuple[Kind, str] | None:
             return Kind.EXERCISES_UPCOMING, ""
         case ("cameras", slot) if slot.isdigit() and 1 <= int(slot) <= 10:
             return Kind.CAMERA, slot
+        case ("statistics", name) if name in STATISTICS_KEYS:
+            return Kind.STATISTIC, name
         case ("deadlines", name) if name in DEADLINE_KEYS:
             return Kind.DEADLINE, name
         case ("vehicles", vehicle_id, "fms") if _IDENT_RE.match(vehicle_id):
@@ -258,7 +272,7 @@ def parse_value(kind: Kind, text: str) -> Any:
             return parse_alarm_active(text)
         case Kind.ALARM_VEHICLES_ALERTED:
             return parse_alerted(text)
-        case Kind.DEADLINE:
+        case Kind.DEADLINE | Kind.STATISTIC:
             return parse_count(text)
         case Kind.CAMERA:
             return parse_camera(text)
@@ -931,3 +945,49 @@ def first_jpeg(buffer: bytes | bytearray, scan_from: int = 0) -> bytes | None:
         return None
     end = buffer.find(_JPEG_END, max(start + 2, scan_from))
     return bytes(buffer[start : end + 2]) if end >= 0 else None
+
+
+# --------------------------------------------------------------------------- Abgeleitete Werte (rein, testbar)
+
+_FMS_BUSY = frozenset({3, 4, 7, 8})
+_FMS_NOT_READY = frozenset({6})
+
+
+def fleet_counts(values: Iterable[FmsValue]) -> dict[str, int]:
+    """Fahrzeuge einsatzbereit / im Einsatz / nicht einsatzbereit.
+
+    Ohne Status (kein offener Einsatz) gilt ein Fahrzeug als einsatzbereit; Status 0, 5 und 9 (Notruf,
+    Sprechwunsch, Sonstiges) zaehlen zu keiner Gruppe.
+    """
+    ready = busy = not_ready = 0
+    for value in values:
+        fms = value.fms
+        if fms is None or fms in (1, 2):
+            ready += 1
+        elif fms in _FMS_BUSY:
+            busy += 1
+        elif fms in _FMS_NOT_READY:
+            not_ready += 1
+    return {"ready": ready, "busy": busy, "not_ready": not_ready}
+
+
+def next_start(item_lists: Iterable[list[dict[str, Any]] | None], now: datetime) -> dict[str, Any] | None:
+    """Fruehester noch nicht begonnener Termin aus mehreren Listen (Eintrag mit `start` als datetime)."""
+    best: dict[str, Any] | None = None
+    for items in item_lists:
+        for item in items or []:
+            start = item.get("start")
+            if isinstance(start, datetime) and start >= now and (best is None or start < best["start"]):
+                best = item
+    return best
+
+
+def count_today(item_lists: Iterable[list[dict[str, Any]] | None], today: Any, tz: Any) -> int:
+    """Anzahl Termine, die heute (in der Zeitzone `tz`) beginnen."""
+    total = 0
+    for items in item_lists:
+        for item in items or []:
+            start = item.get("start")
+            if isinstance(start, datetime) and start.astimezone(tz).date() == today:
+                total += 1
+    return total

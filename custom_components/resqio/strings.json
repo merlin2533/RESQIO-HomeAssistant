@@ -183,6 +183,51 @@
       },
       "vehicle_fms": {
         "name": "FMS status"
+      },
+      "personnel_qual_zugfuehrer": {
+        "name": "Accepted: platoon leaders"
+      },
+      "personnel_qual_gruppenfuehrer": {
+        "name": "Accepted: squad leaders"
+      },
+      "personnel_qual_maschinist": {
+        "name": "Accepted: engine operators"
+      },
+      "personnel_qual_atemschutz": {
+        "name": "Accepted: SCBA wearers"
+      },
+      "deadline_maintenance_due_soon": {
+        "name": "Maintenance due soon (30 days)"
+      },
+      "statistic_missions_year": {
+        "name": "Missions this year"
+      },
+      "statistic_exercises_year": {
+        "name": "Exercises this year"
+      },
+      "statistic_fire_watches_year": {
+        "name": "Fire watches this year"
+      },
+      "derived_fleet_ready": {
+        "name": "Vehicles ready"
+      },
+      "derived_fleet_busy": {
+        "name": "Vehicles on mission"
+      },
+      "derived_fleet_not_ready": {
+        "name": "Vehicles not ready"
+      },
+      "derived_alarm_minutes": {
+        "name": "Alarm for"
+      },
+      "derived_next_event": {
+        "name": "Next appointment"
+      },
+      "derived_next_exercise": {
+        "name": "Next exercise"
+      },
+      "derived_events_today": {
+        "name": "Appointments today"
       }
     },
     "device_tracker": {

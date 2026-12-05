@@ -1,0 +1,42 @@
+blueprint:
+  name: RESQIO – Erinnerung an Übung oder Termin
+  description: >-
+    Schickt vor einem Termin aus dem RESQIO-Kalender (zum Beispiel „Übungen und BSW“ oder „Alle Termine“)
+    eine Erinnerung. Der Zeitpunkt ist frei wählbar (zum Beispiel 2 Stunden vorher). In der Aktion stehen
+    {{ titel }} und {{ ort }} zur Verfügung.
+  domain: automation
+  input:
+    kalender:
+      name: Kalender
+      selector:
+        entity:
+          domain: calendar
+    vorlauf:
+      name: Wie lange vorher erinnern
+      default: "02:00:00"
+      selector:
+        duration:
+    aktion:
+      name: Aktion (Benachrichtigung oder Ansage)
+      selector:
+        action:
+
+variables:
+  kalender_entity: !input kalender
+
+trigger:
+  - trigger: calendar
+    event: start
+    entity_id: !input kalender
+    offset: !input vorlauf
+    offset_type: before
+
+action:
+  - variables:
+      titel: "{{ trigger.calendar_event.summary }}"
+      ort: "{{ trigger.calendar_event.location | default('', true) }}"
+  - alias: Aktion ausführen
+    sequence: !input aktion
+
+mode: queued
+max: 5

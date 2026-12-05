@@ -112,7 +112,7 @@ class ResqioSummaryCalendar(ResqioCalendar):
 
     @property
     def available(self) -> bool:
-        return self._hub.connected and any(self._hub.reading(self._slug, key) is not None for key, _ in self._SOURCES)
+        return any(self._hub.reading(self._slug, key) is not None for key, _ in self._SOURCES)
 
     @callback
     def _handle_update(self, slug: str | None, key: str | None) -> None:

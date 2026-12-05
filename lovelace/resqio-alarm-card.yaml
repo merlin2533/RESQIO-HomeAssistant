@@ -34,6 +34,13 @@ cards:
       - entity: sensor.resqio_hauptwache_fahrzeuge_ausgerueckt
         name: Ausgerückt
   - type: entities
+    title: Fahrzeugstärke
+    entities:
+      - entity: sensor.resqio_hauptwache_fahrzeuge_einsatzbereit
+      - entity: sensor.resqio_hauptwache_fahrzeuge_im_einsatz
+      - entity: sensor.resqio_hauptwache_fahrzeuge_nicht_einsatzbereit
+      - entity: sensor.resqio_hauptwache_alarm_seit
+  - type: entities
     title: Personal
     entities:
       - entity: sensor.resqio_hauptwache_zusagen
@@ -41,6 +48,20 @@ cards:
       - entity: sensor.resqio_hauptwache_absagen
       - entity: sensor.resqio_hauptwache_ohne_rueckmeldung
       - entity: sensor.resqio_hauptwache_anwesend
+      - entity: sensor.resqio_hauptwache_zugesagt_atemschutzgeratetrager
+      - entity: sensor.resqio_hauptwache_zugesagt_gruppenfuhrer
+  - type: entities
+    title: Termine und Fristen
+    entities:
+      - entity: sensor.resqio_hauptwache_nachster_termin
+      - entity: sensor.resqio_hauptwache_nachste_ubung
+      - entity: sensor.resqio_hauptwache_termine_heute
+      - entity: sensor.resqio_hauptwache_wartungen_uberfallig
+      - entity: sensor.resqio_hauptwache_wartungen_bald_fallig_30_tage
+      - entity: sensor.resqio_hauptwache_einsatze_dieses_jahr
+  - type: calendar
+    entities:
+      - calendar.resqio_hauptwache_alle_termine
   - type: entities
     title: Verbindung
     entities:

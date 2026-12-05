@@ -183,6 +183,51 @@
       },
       "vehicle_fms": {
         "name": "FMS-Status"
+      },
+      "personnel_qual_zugfuehrer": {
+        "name": "Zugesagt: Zugführer"
+      },
+      "personnel_qual_gruppenfuehrer": {
+        "name": "Zugesagt: Gruppenführer"
+      },
+      "personnel_qual_maschinist": {
+        "name": "Zugesagt: Maschinisten"
+      },
+      "personnel_qual_atemschutz": {
+        "name": "Zugesagt: Atemschutzgeräteträger"
+      },
+      "deadline_maintenance_due_soon": {
+        "name": "Wartungen bald fällig (30 Tage)"
+      },
+      "statistic_missions_year": {
+        "name": "Einsätze dieses Jahr"
+      },
+      "statistic_exercises_year": {
+        "name": "Übungen dieses Jahr"
+      },
+      "statistic_fire_watches_year": {
+        "name": "Brandsicherheitswachen dieses Jahr"
+      },
+      "derived_fleet_ready": {
+        "name": "Fahrzeuge einsatzbereit"
+      },
+      "derived_fleet_busy": {
+        "name": "Fahrzeuge im Einsatz"
+      },
+      "derived_fleet_not_ready": {
+        "name": "Fahrzeuge nicht einsatzbereit"
+      },
+      "derived_alarm_minutes": {
+        "name": "Alarm seit"
+      },
+      "derived_next_event": {
+        "name": "Nächster Termin"
+      },
+      "derived_next_exercise": {
+        "name": "Nächste Übung"
+      },
+      "derived_events_today": {
+        "name": "Termine heute"
       }
     },
     "device_tracker": {

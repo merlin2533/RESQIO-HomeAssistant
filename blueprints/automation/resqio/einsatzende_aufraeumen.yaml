@@ -1,0 +1,50 @@
+blueprint:
+  name: RESQIO – Nach dem Einsatz aufräumen
+  description: >-
+    Führt eine Aktion aus, sobald der Alarm endet („Alarm aktiv“ wechselt auf aus), zum Beispiel Hallenlicht
+    ausschalten, Tore schließen oder die Ansage beenden. Optional mit Verzögerung, damit das Licht
+    nicht sofort beim Einsatzende ausgeht.
+  domain: automation
+  input:
+    alarm_sensor:
+      name: Alarm-Sensor
+      description: Binärsensor „Alarm aktiv“ der Wehr.
+      selector:
+        entity:
+          domain: binary_sensor
+    verzoegerung:
+      name: Verzögerung (Minuten)
+      default: 0
+      selector:
+        number:
+          min: 0
+          max: 180
+          step: 1
+          unit_of_measurement: min
+          mode: slider
+    aktion:
+      name: Aktion
+      description: Was beim Einsatzende passieren soll (zum Beispiel Licht aus, Tor schließen).
+      selector:
+        action:
+
+variables:
+  wartezeit: !input verzoegerung
+
+trigger:
+  - trigger: state
+    entity_id: !input alarm_sensor
+    from: "on"
+    to: "off"
+
+action:
+  - if:
+      - condition: template
+        value_template: "{{ wartezeit | int(0) > 0 }}"
+    then:
+      - delay:
+          minutes: "{{ wartezeit | int(0) }}"
+  - alias: Aktion ausführen
+    sequence: !input aktion
+
+mode: restart
