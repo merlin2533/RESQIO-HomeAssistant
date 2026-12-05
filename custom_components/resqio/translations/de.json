@@ -201,6 +201,11 @@
       "summary_calendar": {
         "name": "Alle Termine"
       }
+    },
+    "camera": {
+      "camera": {
+        "name": "Kamera"
+      }
     }
   },
   "issues": {

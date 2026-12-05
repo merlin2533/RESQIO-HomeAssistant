@@ -631,3 +631,13 @@ def test_exercises_upcoming_uses_calendar_items() -> None:
     text = '[{"id": "e1", "title": "Übung", "type": "uebung", "start": "2026-11-05T18:00:00Z", "end": "2026-11-05T20:00:00Z"}]'
     items = p.parse_value(p.Kind.EXERCISES_UPCOMING, text)
     assert items and items[0]["title"] == "Übung"
+
+
+def test_camera_topic_and_payload() -> None:
+    assert p.classify_path(("cameras", "3")) == (p.Kind.CAMERA, "3")
+    assert p.classify_path(("cameras", "11")) is None
+    assert p.classify_path(("cameras", "x")) is None
+    ok = p.parse_value(p.Kind.CAMERA, json.dumps({"slot": 1, "name": "Tor", "type": "hls", "url": "http://h/x.m3u8"}))
+    assert ok == {"name": "Tor", "type": "hls", "url": "http://h/x.m3u8"}
+    assert p.parse_value(p.Kind.CAMERA, json.dumps({"url": "rtsp://h/x"})) is None
+    assert p.parse_value(p.Kind.CAMERA, json.dumps({"url": "https://h/x"}))["type"] == "mjpeg"

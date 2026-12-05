@@ -92,6 +92,7 @@ class Kind(StrEnum):
     ALARM_LAST = "alarm_last"
     EXERCISES_UPCOMING = "exercises_upcoming"
     DEADLINE = "deadline"
+    CAMERA = "camera"
     VEHICLE_FMS = "vehicle_fms"
     PERSONNEL = "personnel"
     MAINTENANCE_TOTAL = "maintenance_total"
@@ -177,6 +178,8 @@ def classify_path(parts: tuple[str, ...]) -> tuple[Kind, str] | None:
             return Kind.ALARM_LAST, ""
         case ("exercises", "upcoming"):
             return Kind.EXERCISES_UPCOMING, ""
+        case ("cameras", slot) if slot.isdigit() and 1 <= int(slot) <= 10:
+            return Kind.CAMERA, slot
         case ("deadlines", name) if name in DEADLINE_KEYS:
             return Kind.DEADLINE, name
         case ("vehicles", vehicle_id, "fms") if _IDENT_RE.match(vehicle_id):
@@ -251,6 +254,8 @@ def parse_value(kind: Kind, text: str) -> Any:
             return parse_alerted(text)
         case Kind.DEADLINE:
             return parse_count(text)
+        case Kind.CAMERA:
+            return parse_camera(text)
         case Kind.ALARM_LOCATION | Kind.ALARM_TEXT:
             return _clean_text(text)
         case Kind.ALARM_EVENT:
@@ -281,6 +286,18 @@ def parse_value(kind: Kind, text: str) -> Any:
         case Kind.ROAD_CLOSURES:
             return parse_closures(text)
     return None
+
+
+def parse_camera(text: str) -> dict[str, Any] | None:
+    """`{"slot": 1, "name": "Tor", "type": "mjpeg"|"hls", "url": "http://..."}` (Alarmmonitor-Kamera)."""
+    data = _load_json_dict(text)
+    if data is None:
+        return None
+    url = str(data.get("url") or "").strip()
+    if not re.match(r"^https?://", url, re.IGNORECASE):
+        return None
+    kind = "hls" if data.get("type") == "hls" else "mjpeg"
+    return {"name": _clean_text(str(data.get("name") or "")) or "Kamera", "type": kind, "url": url}
 
 
 def parse_alerted(text: str) -> dict[str, Any] | None:
