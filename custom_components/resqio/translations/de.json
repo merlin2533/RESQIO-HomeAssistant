@@ -146,6 +146,27 @@
       },
       "reconnects": {
         "name": "Wiederverbindungen"
+      },
+      "last_keyword": {
+        "name": "Letzter Alarm: Stichwort"
+      },
+      "last_category": {
+        "name": "Letzter Alarm: Art"
+      },
+      "last_alarm_time": {
+        "name": "Letzter Alarm: Zeit"
+      },
+      "vehicles_alerted": {
+        "name": "Fahrzeuge alarmiert"
+      },
+      "deadline_maintenance_overdue": {
+        "name": "Wartungen überfällig"
+      },
+      "deadline_recalls_open": {
+        "name": "Rückrufe offen"
+      },
+      "deadline_loans_overdue": {
+        "name": "Ausleihen überfällig"
       }
     },
     "device_tracker": {
@@ -173,6 +194,12 @@
       },
       "reservations_all": {
         "name": "Reservierungen gesamt"
+      },
+      "exercises_calendar": {
+        "name": "Übungen"
+      },
+      "summary_calendar": {
+        "name": "Alle Termine"
       }
     }
   },

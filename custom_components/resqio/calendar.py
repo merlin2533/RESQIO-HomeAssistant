@@ -7,6 +7,7 @@ Reservierungen zeigen nur den Zeitraum; Namen und Zweck gibt es nicht.
 from __future__ import annotations
 
 from datetime import datetime
+from typing import Any
 
 from homeassistant.components.calendar import CalendarEntity, CalendarEvent
 from homeassistant.config_entries import ConfigEntry
@@ -62,7 +63,9 @@ class ResqioCalendar(ResqioEntity, CalendarEntity):
         super()._handle_update(slug, key)
 
     def _events(self) -> list[CalendarEvent]:
-        raw = self._raw
+        return self._events_of(self._raw, self._kind)
+
+    def _events_of(self, raw: Any, kind: Kind) -> list[CalendarEvent]:
         if isinstance(raw, dict):
             raw = raw.get("items")
         if not isinstance(raw, list):
@@ -75,7 +78,10 @@ class ResqioCalendar(ResqioEntity, CalendarEntity):
             end: datetime | None = item.get("end")
             if start is None or end is None:
                 continue
-            if self._kind is Kind.EVENT_UPCOMING:
+            if kind is Kind.EXERCISES_UPCOMING:
+                summary = item.get("title") or "Übung"
+                location = item.get("location")
+            elif kind is Kind.EVENT_UPCOMING:
                 summary = item.get("title") or "Veranstaltung"
                 location = item.get("location")
             else:
@@ -96,11 +102,54 @@ class ResqioCalendar(ResqioEntity, CalendarEntity):
         return [event for event in self._events() if event.start < end_date and event.end > start_date]
 
 
+class ResqioSummaryCalendar(ResqioCalendar):
+    """Alle Termine der Wehr in einem Kalender: Veranstaltungen, Übungen und Reservierungen.
+
+    Haengt unter dem Schluessel der Veranstaltungen (Feld `summary`), damit die Wiederherstellung
+    aus der Entity-Registry ihn zusammen mit den anderen Kalendern anlegt.
+    """
+
+    _SOURCES: tuple[tuple[str, Kind], ...] = (
+        ("events/upcoming", Kind.EVENT_UPCOMING),
+        ("exercises/upcoming", Kind.EXERCISES_UPCOMING),
+        ("reservations/all", Kind.RESERVATIONS_ALL),
+    )
+
+    def __init__(self, hub: ResqioHub, slug: str) -> None:
+        super().__init__(hub, slug, "events/upcoming", Kind.EVENT_UPCOMING, translation_key="summary_calendar")
+        self._attr_unique_id = "|".join([hub.base_id, slug, "events/upcoming", "summary"])
+
+    @property
+    def available(self) -> bool:
+        return self._hub.connected and any(self._hub.reading(self._slug, key) is not None for key, _ in self._SOURCES)
+
+    @callback
+    def _handle_update(self, slug: str | None, key: str | None) -> None:
+        if slug is None or (slug == self._slug and key in {k for k, _ in self._SOURCES}):
+            self.async_write_ha_state()
+
+    def _events(self) -> list[CalendarEvent]:
+        events: list[CalendarEvent] = []
+        for key, kind in self._SOURCES:
+            reading = self._hub.reading(self._slug, key)
+            if reading is not None:
+                events.extend(self._events_of(reading.value, kind))
+        return events
+
+
 def _build(hub: ResqioHub, slug: str, key: str, kind: Kind, ident: str) -> list[Entity]:
     if kind is Kind.EVENT_UPCOMING:
-        return [ResqioCalendar(hub, slug, key, kind, translation_key="events_calendar")]
+        return [
+            ResqioCalendar(hub, slug, key, kind, translation_key="events_calendar"),
+            ResqioSummaryCalendar(hub, slug),
+        ]
+    if kind is Kind.EXERCISES_UPCOMING:
+        return [ResqioCalendar(hub, slug, key, kind, translation_key="exercises_calendar"), ResqioSummaryCalendar(hub, slug)]
     if kind is Kind.RESERVATIONS_ALL:
-        return [ResqioCalendar(hub, slug, key, kind, translation_key="reservations_all")]
+        return [
+            ResqioCalendar(hub, slug, key, kind, translation_key="reservations_all"),
+            ResqioSummaryCalendar(hub, slug),
+        ]
     if kind is Kind.RESERVATIONS_VEHICLE:
         return [ResqioCalendar(hub, slug, key, kind, vehicle_id=ident)]
     return []

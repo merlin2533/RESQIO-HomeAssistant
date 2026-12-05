@@ -146,6 +146,27 @@
       },
       "reconnects": {
         "name": "Reconnects"
+      },
+      "last_keyword": {
+        "name": "Last alarm keyword"
+      },
+      "last_category": {
+        "name": "Last alarm type"
+      },
+      "last_alarm_time": {
+        "name": "Last alarm time"
+      },
+      "vehicles_alerted": {
+        "name": "Vehicles alerted"
+      },
+      "deadline_maintenance_overdue": {
+        "name": "Overdue maintenance"
+      },
+      "deadline_recalls_open": {
+        "name": "Open recalls"
+      },
+      "deadline_loans_overdue": {
+        "name": "Overdue loans"
       }
     },
     "device_tracker": {
@@ -173,6 +194,12 @@
       },
       "reservations_all": {
         "name": "Reservations total"
+      },
+      "exercises_calendar": {
+        "name": "Exercises"
+      },
+      "summary_calendar": {
+        "name": "All appointments"
       }
     }
   },
