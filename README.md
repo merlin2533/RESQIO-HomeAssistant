@@ -86,6 +86,10 @@ Haben Sie mehrere Feuerwehren freigegeben, erscheint für jede ein eigenes Gerä
 
 ## Verbindung und Zuverlässigkeit
 
+- **Werte bleiben bei Unterbrechungen stehen.** Bricht die Verbindung ab, behalten die Entitäten ihren letzten Wert. Ob die Verbindung steht, zeigt der Sensor *Verbindung*. Dadurch lösen Automationen nach einem Verbindungsabbruch nicht erneut aus, und ein Alarm, der während einer kurzen Unterbrechung beginnt, wird beim Wiederverbinden nachgeliefert. Was RESQIO beim Wiederverbinden nicht mehr meldet, wird nach 30 Sekunden verworfen.
+- **Zeitangaben ohne Zeitzone** (z. B. von älteren RESQIO-Versionen) werden als UTC gelesen; aktuelle Versionen senden die Zone mit.
+- **Heartbeat:** *Bridge online* ist „an“, solange RESQIO seinen Heartbeat sendet (höchstens 2 Minuten alt, nach der Empfangszeit in Home Assistant) und die Verbindung steht, sonst „aus“. Eine fehlerhafte Uhr des Servers spielt keine Rolle.
+
 - **Push statt Abfragen:** Die Integration hält eine ausgehende MQTT-Verbindung zum RESQIO-Server. Ein Alarm kommt sofort an. Home Assistant muss dafür nicht von außen erreichbar sein.
 - **Kurze Unterbrechungen gehen nicht verloren:** Die Verbindung nutzt eine persistente Sitzung. Fällt das Netz für bis zu 2 Minuten aus, liefert der Server verpasste Alarmmeldungen nach. Nach einem Neustart von Home Assistant oder längerem Ausfall werden nachgelieferte Alarme bewusst **nicht** mehr als neuer Alarm behandelt. So öffnet sich kein Tor wegen eines Alarms von gestern.
 - **Gesperrte MQTT-Ports:** Blockiert Ihr Netz die Ports 1883 und 8883, kann der RESQIO-Server MQTT über **WebSockets** auf dem normalen HTTPS-Port anbieten (`broker_transport: websockets`, Pfad `ws_path`). Die Integration übernimmt das bei Kopplung und manueller Einrichtung aus der Serverantwort.
@@ -134,7 +138,7 @@ Eine Beispielkarte für Ihr Dashboard liegt in `lovelace/resqio-alarm-card.yaml`
 
 - **Personenbezogene Felder werden nicht übertragen.** Beim Personal gibt es nur Zahlen, Reservierungen zeigen nur den Zeitraum.
 - Freitexte wie Titel, Kurztext, Einsatzort und Alarmtext **können Namen enthalten**. Diese Bereiche sind deshalb standardmäßig aus und müssen von Ihrem Administrator ausdrücklich freigegeben werden.
-- Alarmdaten verschwinden standardmäßig **2 Stunden nach der letzten (Nach-)Alarmierung**, bei Einsatzende früher. Die Frist ist einstellbar.
+- Alarmdaten verschwinden standardmäßig **2 Stunden nach der letzten (Nach-)Alarmierung** aus den Entitäten, bei Einsatzende früher. Die Frist ist in RESQIO einstellbar. **Der Verlauf von Home Assistant (Recorder) behält die Zustände** (Stichwort, Einsatzort, Alarmtext) standardmäßig 10 Tage. Lange Texte und Listen (Alarmtext-Volltext, Meldungen, Termine) werden nicht mitgespeichert; wollen Sie auch die Zustände nicht aufbewahren, schließen Sie die Entitäten in der Konfiguration des Recorders aus (`recorder: exclude`).
 - Nutzen Sie Home Assistant Cloud (Nabu Casa) oder andere Cloud-Dienste, können die Daten darüber zu Dritten gelangen.
 - Ihr Administrator kann den Zugang in RESQIO jederzeit sperren oder neu koppeln. Geben Sie ein Gerät ab oder verkaufen es, lassen Sie den Zugang sperren.
 

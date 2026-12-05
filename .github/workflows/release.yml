@@ -12,7 +12,6 @@ on:
       - "blueprints/**"
       - "lovelace/**"
       - "hacs.json"
-      - "README.md"
 
 permissions:
   contents: write
@@ -22,8 +21,26 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  tests:
+    name: Ruff und pytest
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - name: Installation
+        run: pip install ruff pytest pyyaml jinja2 homeassistant paho-mqtt numpy
+      - name: Ruff
+        run: |
+          ruff check .
+          ruff format --check .
+      - name: pytest
+        run: pytest -q
+
   release:
     name: Version, Tag und Release
+    needs: tests
     runs-on: ubuntu-24.04
     # Schutz gegen Schleifen: der Versions-Commit traegt [skip ci] und stammt vom Bot.
     if: >-
