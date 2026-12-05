@@ -54,6 +54,7 @@ class ResqioEntity(Entity):
         field: str = "",
         translation_key: str | None = None,
         name: str | None = None,
+        vehicle: tuple[str, str] | None = None,
     ) -> None:
         self._hub = hub
         self._slug = slug
@@ -65,12 +66,24 @@ class ResqioEntity(Entity):
             self._attr_name = name
         # Trennzeichen "|": Benutzername enthaelt es nicht (Validierung), Topic-Reste schon eher.
         self._attr_unique_id = "|".join([hub.base_id, slug, key, field])
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, f"{hub.base_id}:{slug}")},
-            name=f"RESQIO {hub.department_name(slug)}",
-            manufacturer=MANUFACTURER,
-            model=MODEL,
-        )
+        department = (DOMAIN, f"{hub.base_id}:{slug}")
+        if vehicle is None:
+            self._attr_device_info = DeviceInfo(
+                identifiers={department},
+                name=f"RESQIO {hub.department_name(slug)}",
+                manufacturer=MANUFACTURER,
+                model=MODEL,
+            )
+        else:
+            # Je Fahrzeug ein eigenes Geraet unter dem Geraet der Feuerwehr.
+            vehicle_id, label = vehicle
+            self._attr_device_info = DeviceInfo(
+                identifiers={(DOMAIN, f"{hub.base_id}:{slug}:vehicle:{vehicle_id}")},
+                name=label,
+                manufacturer=MANUFACTURER,
+                model="Fahrzeug",
+                via_device=department,
+            )
 
     async def async_added_to_hass(self) -> None:
         self.async_on_remove(

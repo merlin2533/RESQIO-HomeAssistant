@@ -21,6 +21,18 @@ from .hub import ResqioHub
 from .parsing import FmsValue, Kind, humanize_slug
 
 
+def _vehicle_label_for(hub: ResqioHub, slug: str, key: str, vehicle_id: str) -> str:
+    """Fahrzeugname aus den Reservierungsdaten, sonst aus dem Fahrzeugstatus, sonst die Kennung."""
+    reading = hub.reading(slug, key)
+    raw = reading.value if reading is not None else None
+    if isinstance(raw, dict) and raw.get("name"):
+        return str(raw["name"])
+    fms = hub.reading(slug, f"vehicles/{vehicle_id}/fms")
+    if fms is not None and isinstance(fms.value, FmsValue) and fms.value.name:
+        return fms.value.name
+    return humanize_slug(vehicle_id)
+
+
 class ResqioCalendar(ResqioEntity, CalendarEntity):
     def __init__(
         self,
@@ -33,7 +45,14 @@ class ResqioCalendar(ResqioEntity, CalendarEntity):
         name: str | None = None,
         vehicle_id: str | None = None,
     ) -> None:
-        super().__init__(hub, slug, key, translation_key=translation_key, name=name)
+        super().__init__(
+            hub,
+            slug,
+            key,
+            translation_key=translation_key,
+            name=name,
+            vehicle=(vehicle_id, _vehicle_label_for(hub, slug, key, vehicle_id)) if vehicle_id else None,
+        )
         self._kind = kind
         self._vehicle_id = vehicle_id
         self._attr_icon = "mdi:calendar-clock"
@@ -43,7 +62,7 @@ class ResqioCalendar(ResqioEntity, CalendarEntity):
         """Je Fahrzeug: Name aus den Reservierungsdaten, sonst aus dem Fahrzeugstatus, sonst die Kennung."""
         if self._kind is not Kind.RESERVATIONS_VEHICLE or self._vehicle_id is None:
             return super().name
-        return f"Reservierungen {self._vehicle_label()}"
+        return "Reservierungen"
 
     def _vehicle_label(self) -> str:
         raw = self._raw
