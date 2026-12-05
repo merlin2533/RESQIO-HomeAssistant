@@ -17,9 +17,20 @@
 
 ---
 
+**Inhalt:** [Schnellstart](#schnellstart) · [Anwendungsfälle](#anwendungsfälle) · [Installation](#installation-über-hacs) · [Einrichtung](#einrichtung-mit-kopplungscode) · [Was Sie sehen](#was-sie-sehen) · [Blueprints](#blueprints) · [Datenschutz](#datenschutz) · [Hilfe](#hilfe) · [Kontakt](#kontakt)
+
+## Schnellstart
+
+1. **Installieren:** Der Knopf *In HACS öffnen* oben lädt die Integration. Danach Home Assistant neu starten.
+2. **Zugang anlegen:** Ihr RESQIO-Administrator legt unter *Enterprise → Home Assistant* einen Zugang an und erzeugt einen **Kopplungscode**.
+3. **Koppeln:** *Einstellungen → Geräte & Dienste → Integration hinzufügen → RESQIO*. Adresse Ihres RESQIO-Servers und Code eintragen.
+4. **Nutzen:** Alarm, Fahrzeuge und Kalender erscheinen als Entitäten. Fertige Automationen finden Sie unter [Blueprints](#blueprints).
+
+Mehr müssen Sie nicht eintragen: Broker, Port, Verschlüsselung und die freigegebenen Feuerwehren holt die Integration selbst von RESQIO.
+
 ## Was ist das?
 
-Die Integration zeigt in Home Assistant, was in Ihrer Feuerwehr gerade los ist: **Alarm mit Stichwort und Uhrzeit**, Fahrzeugstatus, offene Wartungen und Mängel, Veranstaltungen, Fahrzeugreservierungen und mehr. Daraus bauen Sie Automationen, Ansagen und Dashboards.
+Die Integration zeigt in Home Assistant, was in Ihrer Feuerwehr gerade los ist: **Alarm mit Stichwort und Uhrzeit**, Fahrzeugstatus (auch ohne Alarm), offene Wartungen und Mängel, Veranstaltungen und Übungen als Kalender, Fahrzeugreservierungen, überfällige Fristen und die Kameras des Alarmmonitors. Daraus bauen Sie Automationen, Ansagen und Dashboards.
 
 Die Integration **liest nur**. Sie ändert nichts in RESQIO und löst keine Alarme aus.
 
@@ -127,7 +138,7 @@ Eine Beispielkarte für Ihr Dashboard liegt in `lovelace/resqio-alarm-card.yaml`
 
 ## Updates
 
-Neue Versionen erscheinen automatisch als **Release** in diesem Repository (Versionsnummer `0.8.x` und höher, jede Änderung zählt hoch). HACS meldet sie selbst: Sie klicken auf **Aktualisieren** und starten Home Assistant danach neu.
+Neue Versionen erscheinen automatisch als **Release** in diesem Repository (jede Änderung am Code zählt die Versionsnummer hoch). HACS meldet sie selbst: Sie klicken auf **Aktualisieren** und starten Home Assistant danach neu.
 
 ## Hilfe
 
@@ -135,6 +146,8 @@ Neue Versionen erscheinen automatisch als **Release** in diesem Repository (Vers
 - **Zugang abgelehnt:** Ihr Administrator hat ihn eventuell gesperrt oder erneuert. Home Assistant bietet dann **Neu koppeln** an (neuer Code).
 - **Es fehlen Angaben:** Der Administrator muss den jeweiligen Bereich in RESQIO freigeben. Danach hilft *Neu konfigurieren*.
 - **Kamera zeigt kein Bild:** Home Assistant muss die Stream-Adresse selbst erreichen können (gleiches Netz wie die Kamera). HLS-Kameras brauchen die Home-Assistant-Integration *Stream*.
+- **Entität fehlt:** Entitäten entstehen erst, wenn RESQIO die Daten sendet. Ein Kalender ohne Termine oder eine Kamera ohne Freigabe taucht nicht auf. Der Administrator prüft in RESQIO die Datengruppen des Zugangs.
+- **Nach einem Update fehlen Entitäten:** Home Assistant nach dem Update neu starten, dann *Neu konfigurieren* wählen.
 - **Weiterhin Probleme:** *Geräte & Dienste → RESQIO → Diagnosedaten herunterladen* und an Ihren Administrator weitergeben. Zugangsdaten sind darin entfernt. Fehler melden Sie unter [Issues](https://github.com/merlin2533/RESQIO-HomeAssistant/issues).
 
 ## Kontakt
