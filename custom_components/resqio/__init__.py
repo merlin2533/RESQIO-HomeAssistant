@@ -16,6 +16,7 @@ PLATFORMS: list[Platform] = [
     Platform.BINARY_SENSOR,
     Platform.SENSOR,
     Platform.CALENDAR,
+    Platform.CAMERA,
     Platform.EVENT,
     Platform.DEVICE_TRACKER,
 ]

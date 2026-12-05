@@ -86,12 +86,14 @@ Ihr Administrator wählt in RESQIO, welche Daten gesendet werden. Nicht freigege
 
 | Bereich | Beispiele |
 |---|---|
-| Alarm | Alarm aktiv, Stichwort, Alarmzeit, Kategorie |
+| Alarm | Alarm aktiv, Stichwort, Alarmzeit, Kategorie, **letzter Alarm** (bleibt bis zum nächsten stehen) |
 | Einsatz | Einsatzort, Position auf der Karte, Alarmtext |
-| Fahrzeuge | Status je Fahrzeug, Anzahl ausgerückt |
+| Fahrzeuge | Dauerstatus (FMS) je Fahrzeug, **alarmierte Fahrzeuge**, Anzahl ausgerückt |
 | Personal | nur Zahlen: Zusagen, Absagen, anwesend |
 | Wartung und Mängel | Anzahl offener Wartungen und Mängel, nach Kategorie |
-| Veranstaltungen | Kalender mit den nächsten Terminen |
+| Veranstaltungen und Übungen | Kalender *Veranstaltungen*, Kalender *Übungen* und der Sammelkalender **Alle Termine** (Veranstaltungen, Übungen, Reservierungen). Übungen erscheinen nur, wenn der Administrator sie für alle Zugänge der Wehr freigegeben hat. |
+| Fristen | Nur Zahlen: überfällige Wartungen, offene Rückrufe, überfällige Ausleihen |
+| Kameras | Die im RESQIO-Alarmmonitor eingerichteten Kameras (MJPEG und HLS) als Kamera-Entitäten. Standardmäßig **aus**: Die Stream-Adresse kann Zugangsdaten enthalten, der Administrator muss die Gruppe ausdrücklich freigeben. |
 | Reservierungen | Kalender je Fahrzeug und für die ganze Wehr |
 | Weiteres | Pegelstände, Neuigkeiten, Straßensperren, kommende Veranstaltungen (diese Sensoren sind zunächst **deaktiviert**; aktivieren Sie sie bei Bedarf unter *Geräte & Dienste → RESQIO → Entitäten*) |
 | Diagnose | *Verbindung* (Home Assistant ↔ RESQIO), *Letzte Nachricht*, *Wiederverbindungen* (deaktiviert) |
@@ -132,7 +134,12 @@ Neue Versionen erscheinen automatisch als **Release** in diesem Repository (Vers
 - **Verbindung klappt nicht:** Stimmen Adresse und Code? Ist der Server aus Ihrem Netz erreichbar? Im Zweifel in RESQIO einen neuen Code erzeugen.
 - **Zugang abgelehnt:** Ihr Administrator hat ihn eventuell gesperrt oder erneuert. Home Assistant bietet dann **Neu koppeln** an (neuer Code).
 - **Es fehlen Angaben:** Der Administrator muss den jeweiligen Bereich in RESQIO freigeben. Danach hilft *Neu konfigurieren*.
+- **Kamera zeigt kein Bild:** Home Assistant muss die Stream-Adresse selbst erreichen können (gleiches Netz wie die Kamera). HLS-Kameras brauchen die Home-Assistant-Integration *Stream*.
 - **Weiterhin Probleme:** *Geräte & Dienste → RESQIO → Diagnosedaten herunterladen* und an Ihren Administrator weitergeben. Zugangsdaten sind darin entfernt. Fehler melden Sie unter [Issues](https://github.com/merlin2533/RESQIO-HomeAssistant/issues).
+
+## Kontakt
+
+Fragen zur Integration oder zum Zugang: [kontakt@resqio.de](mailto:kontakt@resqio.de). Fehler melden Sie am besten unter [Issues](https://github.com/merlin2533/RESQIO-HomeAssistant/issues).
 
 ## Lizenz
 
