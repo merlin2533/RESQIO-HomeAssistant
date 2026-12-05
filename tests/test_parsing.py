@@ -669,3 +669,14 @@ def test_vehicle_alerted_and_last_topics() -> None:
     assert p.parse_value(p.Kind.VEHICLE_ALERTED, "vielleicht") is None
     last = p.parse_value(p.Kind.VEHICLE_LAST, '{"keyword": "B3", "alarm_time": "2026-12-05T10:00:00Z"}')
     assert last["keyword"] == "B3" and last["alarm_time"] is not None
+
+
+def test_every_platform_module_defines_setup() -> None:
+    """Eine leere oder unvollstaendige Plattformdatei laesst Home Assistant die Integration nicht laden."""
+    base = Path(__file__).resolve().parents[1] / "custom_components" / "resqio"
+    init = (base / "__init__.py").read_text(encoding="utf-8")
+    platforms = re.findall(r"Platform\.([A-Z_]+)", init)
+    assert platforms
+    for name in platforms:
+        source = (base / f"{name.lower()}.py").read_text(encoding="utf-8")
+        assert "async def async_setup_entry" in source, name
