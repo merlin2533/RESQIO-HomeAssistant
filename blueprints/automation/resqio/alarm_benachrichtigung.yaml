@@ -62,7 +62,6 @@ trigger:
     id: ereignis
     not_from:
       - unavailable
-      - unknown
 
 condition:
   - condition: template

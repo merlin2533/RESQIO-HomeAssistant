@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import importlib
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any
@@ -236,3 +237,9 @@ def test_websocket_transport_sets_path() -> None:
     client = hub_module._new_client(settings, "resqio-ha-x")
     assert client._transport == "websockets"
     assert client._websocket_path == "/mqtt-ws"
+
+
+@pytest.mark.parametrize("platform", ["binary_sensor", "sensor", "calendar", "camera", "event", "device_tracker"])
+def test_platform_modules_import_and_define_setup(platform: str) -> None:
+    module = importlib.import_module(f"custom_components.resqio.{platform}")
+    assert callable(module.async_setup_entry)

@@ -934,8 +934,18 @@ def is_blocked_camera_url(url: str) -> bool:
     try:
         address = ipaddress.ip_address(host)
     except ValueError:
-        return False
-    return address.is_link_local or address.is_unspecified or address.is_multicast
+        return host == "localhost" or host.endswith(".localhost")
+    return is_blocked_camera_address(address)
+
+
+_SUPERVISOR_NET = ipaddress.ip_network("172.30.32.0/23")
+
+
+def is_blocked_camera_address(address: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    """Adressen, die eine Kamera-Adresse nie erreichen darf (Link-Local/Metadaten, Loopback, Supervisor-Netz)."""
+    if address.is_link_local or address.is_unspecified or address.is_multicast or address.is_loopback:
+        return True
+    return isinstance(address, ipaddress.IPv4Address) and address in _SUPERVISOR_NET
 
 
 def first_jpeg(buffer: bytes | bytearray, scan_from: int = 0) -> bytes | None:

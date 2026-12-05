@@ -40,6 +40,16 @@ def jsonable(value: Any) -> Any:
     return value
 
 
+# Arten, die es nicht mehr gibt: ihre Registry-Eintraege werden bereinigt.
+_RETIRED_KINDS = frozenset({Kind.MAINTENANCE_CATEGORY})
+
+
+def vehicle_ready(hub: ResqioHub, slug: str, vehicle_id: str) -> bool:
+    """Fahrzeug-Entitaeten erst anlegen, wenn der Name (FMS-Topic) bekannt ist (sonst steht die Kennung im Namen)."""
+    fms = hub.reading(slug, f"vehicles/{vehicle_id}/fms")
+    return fms is not None and isinstance(fms.value, FmsValue)
+
+
 def vehicle_label(hub: ResqioHub, slug: str, vehicle_id: str) -> str:
     """Fahrzeugname (Funkrufname) aus dem FMS-Topic, sonst die lesbar gemachte Kennung."""
     fms = hub.reading(slug, f"vehicles/{vehicle_id}/fms")
@@ -192,6 +202,12 @@ async def async_setup_dynamic(
         if reading is None:
             return
         _add(build(hub, reading.slug, reading.key, reading.kind, reading.ident))
+        if reading.kind is Kind.VEHICLE_FMS:
+            # Nachgelagerte Fahrzeug-Topics (alarmiert, letzter Einsatz) waren evtl. schon da, aber ohne Namen.
+            for suffix in ("alerted", "last"):
+                sibling = hub.readings.get((reading.slug, f"vehicles/{reading.ident}/{suffix}"))
+                if sibling is not None and sibling.value is not None:
+                    _add(build(hub, sibling.slug, sibling.key, sibling.kind, sibling.ident))
 
     # Wiederherstellung aus der Entity-Registry (ohne Topic-Wert: unavailable bis Nachricht).
     # Eintraege, die es nicht mehr gibt (entfernte Wehr, nicht mehr angebotene Entitaet), werden bereinigt.
@@ -207,7 +223,8 @@ async def async_setup_dynamic(
             continue
         slug, key = parsed
         if slug not in slugs:
-            registry.async_remove(reg_entry.entity_id)
+            # Wehr (zeitweise) nicht mehr im Zugang: nichts wiederherstellen, aber auch nichts loeschen
+            # (Umbenennungen, Bereiche und Automationen bleiben erhalten; Geraete loescht der Nutzer).
             continue
         restore_ids.add(reg_entry.unique_id)
         by_key.setdefault((slug, key), []).append(reg_entry)
@@ -217,7 +234,7 @@ async def async_setup_dynamic(
             continue
         kind, ident = classified
         restored = build(hub, slug, key, kind, ident)
-        if not restored and not key.startswith(f"{DIAGNOSTIC_PREFIX}/") and kind is not Kind.ALARM_EVENT:
+        if not restored and kind in _RETIRED_KINDS:
             for reg_entry in reg_entries:
                 registry.async_remove(reg_entry.entity_id)
             continue

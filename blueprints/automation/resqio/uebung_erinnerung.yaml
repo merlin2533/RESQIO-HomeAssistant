@@ -13,9 +13,12 @@ blueprint:
           domain: calendar
     vorlauf:
       name: Wie lange vorher erinnern
-      default: "02:00:00"
+      description: >-
+        Negative Zeit vor dem Beginn, zum Beispiel -02:00:00 für 2 Stunden vorher oder -00:30:00 für
+        30 Minuten vorher.
+      default: "-02:00:00"
       selector:
-        duration:
+        text:
     aktion:
       name: Aktion (Benachrichtigung oder Ansage)
       selector:
@@ -29,7 +32,6 @@ trigger:
     event: start
     entity_id: !input kalender
     offset: !input vorlauf
-    offset_type: before
 
 action:
   - variables:

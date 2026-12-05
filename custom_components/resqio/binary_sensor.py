@@ -13,7 +13,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_track_point_in_time
 from homeassistant.util import dt as dt_util
 
-from .entity import ResqioDiagnosticEntity, ResqioEntity, async_setup_dynamic, vehicle_label
+from .entity import ResqioDiagnosticEntity, ResqioEntity, async_setup_dynamic, vehicle_label, vehicle_ready
 from .hub import ResqioHub
 from .parsing import HEARTBEAT_MAX_AGE_SECONDS, Kind
 
@@ -30,9 +30,10 @@ class ResqioAlarmBinarySensor(ResqioEntity, BinarySensorEntity):
 
 
 class ResqioBridgeBinarySensor(ResqioEntity, BinarySensorEntity):
-    """`on` solange der Heartbeat des Servers frisch ist (hoechstens 2 Minuten alt).
+    """`on` solange der Heartbeat des Servers frisch ist (hoechstens 2 Minuten alt) und die Verbindung steht.
 
-    Kein LWT: ein ausbleibender Heartbeat macht die Entitaet nach Ablauf der Frist unavailable.
+    Kein LWT: Bleibt der Heartbeat aus oder bricht die Verbindung ab, wechselt die Entitaet auf `off`
+    (sie bleibt verfuegbar, damit "Bridge offline" Automationen ausloesen kann).
     """
 
     _attr_device_class = BinarySensorDeviceClass.CONNECTIVITY
@@ -132,6 +133,8 @@ class ResqioVehicleAlertedBinarySensor(ResqioEntity, BinarySensorEntity):
 
 def _build(hub: ResqioHub, slug: str, key: str, kind: Kind, ident: str) -> list[Entity]:
     if kind is Kind.VEHICLE_ALERTED:
+        if not vehicle_ready(hub, slug, ident):
+            return []
         return [ResqioVehicleAlertedBinarySensor(hub, slug, key, ident)]
     if kind is Kind.ALARM_STATE:
         return [ResqioAlarmBinarySensor(hub, slug, key)]
