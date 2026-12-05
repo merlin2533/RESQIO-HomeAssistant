@@ -62,6 +62,9 @@ def _named_count(value: Any) -> int | None:
 class ResqioSensor(ResqioStateMixin, ResqioEntity, SensorEntity):
     """Ein Sensor, dessen Wert aus dem zuletzt empfangenen Topic-Wert gezogen wird."""
 
+    # Lange Texte und Listen (Alarmtext, Meldungen, Termine) nicht in der Recorder-Datenbank ablegen.
+    _unrecorded_attributes = frozenset({"volltext", "meldungen", "veranstaltungen", "sperrungen", "fahrzeuge"})
+
     def __init__(
         self,
         hub: ResqioHub,
@@ -78,14 +81,23 @@ class ResqioSensor(ResqioStateMixin, ResqioEntity, SensorEntity):
         icon: str | None = None,
         enabled_default: bool = True,
         vehicle: tuple[str, str] | None = None,
+        name_fn: Callable[[Any], str | None] | None = None,
     ) -> None:
         super().__init__(hub, slug, key, field=field, translation_key=translation_key, name=name, vehicle=vehicle)
+        self._name_fn = name_fn
         self._attr_entity_registry_enabled_default = enabled_default
         self._extract = extract
         self._attributes_fn = attributes
         self._attr_device_class = device_class
         self._attr_state_class = state_class
         self._attr_icon = icon
+
+    @property
+    def name(self) -> str | None:
+        """Name aus dem aktuellen Wert (Kategorie, Pegel): bleibt auch nach einem Neustart richtig."""
+        if self._name_fn is not None and self._raw is not None:
+            return self._name_fn(self._raw) or super().name
+        return super().name
 
     @property
     def native_value(self) -> Any:
@@ -261,7 +273,7 @@ def _build(hub: ResqioHub, slug: str, key: str, kind: Kind, ident: str) -> list[
                     slug,
                     key,
                     _fms_label,
-                    name="FMS-Status",
+                    translation_key="vehicle_fms",
                     vehicle=(ident, vehicle_label(hub, slug, ident) if display == ident else display),
                     attributes=lambda v: {"fms": v.fms, "fahrzeug": v.name} if isinstance(v, FmsValue) else {},
                     icon="mdi:car-emergency",
@@ -358,6 +370,7 @@ def _build(hub: ResqioHub, slug: str, key: str, kind: Kind, ident: str) -> list[
                     key,
                     _named_count,
                     name=f"Mängel offen: {category}",
+                    name_fn=lambda v, i=ident: f"Mängel offen: {v.get('name') or i}" if isinstance(v, dict) else None,
                     state_class=SensorStateClass.MEASUREMENT,
                     attributes=lambda _v, c=category: {"kategorie": c, "kategorie_id": ident},
                     icon="mdi:alert-circle-outline",
@@ -387,6 +400,9 @@ def _build(hub: ResqioHub, slug: str, key: str, kind: Kind, ident: str) -> list[
                     key,
                     _gauge_value,
                     name=f"Pegel {name}",
+                    name_fn=lambda v, i=ident: (
+                        f"Pegel {v.get('name') or humanize_slug(i)}" if isinstance(v, dict) else None
+                    ),
                     enabled_default=False,
                     state_class=SensorStateClass.MEASUREMENT,
                     attributes=lambda v: {

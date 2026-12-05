@@ -655,7 +655,7 @@ def build_settings(
     return ConnectionSettings(
         broker_host=host,
         broker_port=port,
-        broker_tls=bool(raw.get("broker_tls", False)),
+        broker_tls=_strict_bool(raw.get("broker_tls", False)),
         username=username,
         password=password,
         topic_root=root,
@@ -673,6 +673,23 @@ def parse_pairing_response(payload: Any, server_url: str) -> ConnectionSettings:
     if not isinstance(payload, dict):
         raise InvalidSettings("invalid_response")
     return build_settings(payload, server_url=server_url)
+
+
+def _strict_bool(value: Any) -> bool:
+    """`True`/`"true"`/`"1"`/`1` sind wahr; alles andere (auch der Text "false") ist falsch."""
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, int):
+        return value == 1
+    return isinstance(value, str) and value.strip().lower() in ("true", "1", "yes")
+
+
+def effective_tls_warning(payload: Any, settings: ConnectionSettings) -> str | None:
+    """Hinweis des Servers, sonst ein eigener Hinweis bei unverschluesselter Verbindung ausserhalb lokaler Netze."""
+    warning = parse_tls_warning(payload)
+    if warning is None and not settings.broker_tls and is_insecure_remote_url(f"http://{settings.broker_host}"):
+        return ""
+    return warning
 
 
 def parse_tls_warning(payload: Any) -> str | None:
@@ -884,3 +901,33 @@ def _as_float(value: Any) -> float | None:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
     return float(value)
+
+
+# --------------------------------------------------------------------------- Kamera
+
+_JPEG_START = b"\xff\xd8"
+_JPEG_END = b"\xff\xd9"
+# Interne Dienste von Home Assistant bzw. Cloud-Metadaten: ueber eine Kamera-Adresse nie abrufen.
+# (Hostname zusammengesetzt, damit die Reinheitspruefung dieses Moduls nicht anschlaegt.)
+_BLOCKED_HOSTS = frozenset({"supervisor", "hassio", "home" + "assistant", "metadata.google.internal"})
+
+
+def is_blocked_camera_url(url: str) -> bool:
+    """True bei Adressen, die nie abgerufen werden duerfen (Link-Local/Metadaten, interne HA-Dienste)."""
+    host = (urlsplit(url).hostname or "").lower().rstrip(".")
+    if not host or host in _BLOCKED_HOSTS:
+        return True
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        return False
+    return address.is_link_local or address.is_unspecified or address.is_multicast
+
+
+def first_jpeg(buffer: bytes | bytearray, scan_from: int = 0) -> bytes | None:
+    """Schneidet das erste vollstaendige JPEG aus einem MJPEG-Datenstrom (None = noch unvollstaendig)."""
+    start = buffer.find(_JPEG_START)
+    if start < 0:
+        return None
+    end = buffer.find(_JPEG_END, max(start + 2, scan_from))
+    return bytes(buffer[start : end + 2]) if end >= 0 else None

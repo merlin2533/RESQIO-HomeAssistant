@@ -71,7 +71,8 @@
       "reauth_successful": "Pairing renewed. RESQIO is reconnecting.",
       "reconfigure_successful": "Pairing updated. RESQIO is reconnecting.",
       "wrong_account": "This code belongs to a different access than the one being updated.",
-      "unknown": "Unknown error."
+      "unknown": "Unknown error.",
+      "already_in_progress": "Setup is already in progress."
     }
   },
   "entity": {
@@ -179,6 +180,9 @@
       },
       "vehicle_last_time": {
         "name": "Last mission: time"
+      },
+      "vehicle_fms": {
+        "name": "FMS status"
       }
     },
     "device_tracker": {
@@ -212,6 +216,9 @@
       },
       "summary_calendar": {
         "name": "All appointments"
+      },
+      "vehicle_reservations": {
+        "name": "Reservations"
       }
     },
     "camera": {

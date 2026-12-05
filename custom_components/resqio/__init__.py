@@ -6,7 +6,9 @@ from homeassistant.config_entries import ConfigEntry, ConfigEntryState
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryError
+from homeassistant.helpers.device_registry import DeviceEntry
 
+from .const import DOMAIN
 from .hub import ResqioHub, clear_persistent_session
 from .parsing import ConnectionSettings, InvalidSettings, make_session_client_id
 
@@ -50,6 +52,26 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry[ResqioHub]) 
     if hub.auth_failed:
         await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
         raise ConfigEntryAuthFailed("Der RESQIO-Zugang wurde abgelehnt. Bitte neu koppeln.")
+    return True
+
+
+async def async_remove_config_entry_device(
+    hass: HomeAssistant, entry: ConfigEntry[ResqioHub], device: DeviceEntry
+) -> bool:
+    """Alte Geraete (entfernte Fahrzeuge oder Wehren) duerfen geloescht werden, aktuelle nicht."""
+    hub = entry.runtime_data
+    for domain, identifier in device.identifiers:
+        if domain != DOMAIN:
+            continue
+        parts = identifier.split(":")
+        # <base>:<slug>[:vehicle:<id>]
+        if len(parts) >= 4 and parts[-2] == "vehicle":
+            slug, vehicle_id = parts[-3], parts[-1]
+            current = hub.reading(slug, f"vehicles/{vehicle_id}/fms")
+            if current is not None and current.value is not None:
+                return False
+        elif len(parts) >= 2 and any(dept.slug == parts[-1] for dept in hub.settings.departments):
+            return False
     return True
 
 

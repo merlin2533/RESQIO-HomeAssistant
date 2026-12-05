@@ -71,7 +71,8 @@
       "reauth_successful": "Kopplung erneuert. RESQIO verbindet sich neu.",
       "reconfigure_successful": "Kopplung aktualisiert. RESQIO verbindet sich neu.",
       "wrong_account": "Dieser Code gehört zu einem anderen Zugang als dem, der aktualisiert wird.",
-      "unknown": "Unbekannter Fehler."
+      "unknown": "Unbekannter Fehler.",
+      "already_in_progress": "Die Einrichtung läuft bereits."
     }
   },
   "entity": {
@@ -179,6 +180,9 @@
       },
       "vehicle_last_time": {
         "name": "Letzter Einsatz: Zeit"
+      },
+      "vehicle_fms": {
+        "name": "FMS-Status"
       }
     },
     "device_tracker": {
@@ -212,6 +216,9 @@
       },
       "summary_calendar": {
         "name": "Alle Termine"
+      },
+      "vehicle_reservations": {
+        "name": "Reservierungen"
       }
     },
     "camera": {

@@ -35,12 +35,12 @@ from .hub import probe_connection
 from .parsing import (
     ConnectionSettings,
     InvalidSettings,
+    effective_tls_warning,
     is_insecure_remote_url,
     normalize_pairing_code,
     normalize_server_url,
     parse_pairing_response,
     parse_server_version,
-    parse_tls_warning,
 )
 
 HTTP_TIMEOUT_SECONDS = 15
@@ -187,7 +187,7 @@ class ResqioConfigFlow(ConfigFlow, domain=DOMAIN):
                 settings = parse_pairing_response(payload, url)
                 settings = replace(settings, server_version=await _fetch_server_version(self.hass, url))
                 await self._async_check_connection(settings)
-                warning = parse_tls_warning(payload)
+                warning = effective_tls_warning(payload, settings)
             except InvalidSettings as err:
                 errors["base"] = err.key
             else:
@@ -267,7 +267,7 @@ class ResqioConfigFlow(ConfigFlow, domain=DOMAIN):
             payload = await _exchange_code(self.hass, url, code)
             settings = parse_pairing_response(payload, url)
             settings = replace(settings, server_version=await _fetch_server_version(self.hass, url))
-            warning = parse_tls_warning(payload)
+            warning = effective_tls_warning(payload, settings)
             self._exchanged = (url, code, settings, warning)
         await self._async_check_connection(settings)
         return settings, warning

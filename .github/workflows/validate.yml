@@ -37,7 +37,7 @@ jobs:
         with:
           python-version: "3.13"
       - name: Installation
-        run: pip install ruff pytest pyyaml jinja2 homeassistant paho-mqtt
+        run: pip install ruff pytest pyyaml jinja2 homeassistant paho-mqtt numpy
       - name: Ruff
         run: |
           ruff check .
