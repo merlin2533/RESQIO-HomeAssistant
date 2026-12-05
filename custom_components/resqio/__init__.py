@@ -7,8 +7,8 @@ from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryError
 
-from .hub import ResqioHub
-from .parsing import ConnectionSettings, InvalidSettings
+from .hub import ResqioHub, clear_persistent_session
+from .parsing import ConnectionSettings, InvalidSettings, make_session_client_id
 
 FIRST_CONNECT_WAIT_SECONDS = 10
 
@@ -51,6 +51,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry[ResqioHub]) 
         await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
         raise ConfigEntryAuthFailed("Der RESQIO-Zugang wurde abgelehnt. Bitte neu koppeln.")
     return True
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry[ResqioHub]) -> None:
+    """Beim Entfernen die persistente Broker-Session loeschen (sonst sammelt der Broker Nachrichten)."""
+    try:
+        settings = ConnectionSettings.from_entry_data(entry.data)
+    except InvalidSettings:
+        return
+    client_id = make_session_client_id(settings.username, entry.entry_id)
+    await hass.async_add_executor_job(clear_persistent_session, settings, client_id)
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry[ResqioHub]) -> bool:

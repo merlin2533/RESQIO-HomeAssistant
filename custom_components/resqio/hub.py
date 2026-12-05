@@ -8,6 +8,7 @@ ueber die MQTT-Integration von Home Assistant. Sie abonniert je Wehr
 from __future__ import annotations
 
 import asyncio
+import dataclasses
 import logging
 import ssl
 import threading
@@ -18,6 +19,7 @@ from typing import Any
 
 import paho.mqtt.client as mqtt
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
+from homeassistant.exceptions import ConfigEntryError
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_call_later
@@ -42,15 +44,24 @@ CONNECT_TIMEOUT_SECONDS = 10
 KEEPALIVE_SECONDS = 30
 # Obergrenze fuer unterschiedliche Topics je Zugang (Schutz vor unbegrenztem Wachstum).
 MAX_READINGS = 1000
+# Nach einem Verbinden: Topics, die der Broker in dieser Zeit nicht erneut liefert, gelten als geleert.
+STALE_SWEEP_SECONDS = 30
+# Bei abgelehnter Anmeldung nur noch selten erneut versuchen (z. B. kurzer ACL-Neuladen des Brokers).
+AUTH_RETRY_SECONDS = 600
 # MQTT-Reasoncodes fuer ungueltige Zugangsdaten bzw. nicht autorisiert (MQTT 3.1.1 / 5).
 _AUTH_FAILURE_CODES = {4, 5, 134, 135}
 
 
 def build_ssl_context(ca_pem: str | None) -> ssl.SSLContext:
-    """Muss im Executor laufen (blockierende Zertifikatsladung)."""
+    """Muss im Executor laufen (blockierende Zertifikatsladung).
+
+    Eine hinterlegte CA kommt zu den System-Zertifikaten hinzu (ersetzt sie nicht): so bleibt die
+    Verbindung gueltig, wenn der Broker spaeter ein oeffentliches Zertifikat bekommt.
+    """
+    context = ssl.create_default_context()
     if ca_pem:
-        return ssl.create_default_context(cadata=ca_pem)
-    return ssl.create_default_context()
+        context.load_verify_locations(cadata=ca_pem)
+    return context
 
 
 def _new_client(settings: ConnectionSettings, client_id: str, *, persistent: bool = False) -> mqtt.Client:
@@ -68,6 +79,27 @@ def _new_client(settings: ConnectionSettings, client_id: str, *, persistent: boo
     client.username_pw_set(settings.username, settings.password)
     client.reconnect_delay_set(min_delay=1, max_delay=60)
     return client
+
+
+def clear_persistent_session(settings: ConnectionSettings, client_id: str) -> None:
+    """Loescht die persistente Broker-Session (beim Entfernen der Integration). Blockierend, best effort."""
+    done = threading.Event()
+
+    def on_connect(_client: Any, _userdata: Any, _flags: Any, _reason: Any, _props: Any) -> None:
+        done.set()
+
+    client = _new_client(settings, client_id, persistent=False)
+    client.on_connect = on_connect
+    try:
+        if settings.broker_tls:
+            client.tls_set_context(build_ssl_context(settings.ca_pem))
+        client.connect_async(settings.broker_host, settings.broker_port, KEEPALIVE_SECONDS)
+        client.loop_start()
+        done.wait(CONNECT_TIMEOUT_SECONDS)
+    except (OSError, ValueError, ssl.SSLError):
+        return
+    finally:
+        _shutdown(client)
 
 
 def probe_connection(settings: ConnectionSettings) -> str | None:
@@ -96,11 +128,10 @@ def probe_connection(settings: ConnectionSettings) -> str | None:
         if not done.wait(CONNECT_TIMEOUT_SECONDS):
             return "cannot_connect"
         return outcome["error"]
-    except (OSError, ValueError):
+    except (OSError, ValueError, ssl.SSLError):
         return "cannot_connect"
     finally:
-        client.loop_stop()
-        client.disconnect()
+        _shutdown(client)
 
 
 class ResqioHub:
@@ -129,13 +160,21 @@ class ResqioHub:
         self._client: mqtt.Client | None = None
         self._replay_guard = ReplayGuard()
         self._outage_unsub: CALLBACK_TYPE | None = None
+        self._sweep_unsub: CALLBACK_TYPE | None = None
+        # Schluessel, die seit dem letzten Verbinden erneut eingetroffen sind.
+        self._seen: set[tuple[str, str]] = set()
+        # Lokale Empfangszeit je Topic (Heartbeat darf nicht von der Uhr des Servers abhaengen).
+        self.received_at: dict[tuple[str, str], datetime] = {}
 
     # ------------------------------------------------------------------ Lebenszyklus
 
     async def async_start(self) -> None:
         ssl_context = None
         if self.settings.broker_tls:
-            ssl_context = await self.hass.async_add_executor_job(build_ssl_context, self.settings.ca_pem)
+            try:
+                ssl_context = await self.hass.async_add_executor_job(build_ssl_context, self.settings.ca_pem)
+            except (ssl.SSLError, ValueError, OSError) as err:
+                raise ConfigEntryError(f"Das gespeicherte CA-Zertifikat ist ungueltig: {err}") from err
         client_id = make_session_client_id(self.settings.username, self.entry_id)
         client = _new_client(self.settings, client_id, persistent=True)
         client.on_connect = self._on_connect
@@ -163,6 +202,7 @@ class ResqioHub:
             return
         await self.hass.async_add_executor_job(_shutdown, client)
         self._cancel_outage_timer()
+        self._cancel_sweep()
         self._clear_outage_issue()
         self._set_connected(False)
 
@@ -178,6 +218,14 @@ class ResqioHub:
 
     def reading(self, slug: str, key: str) -> Reading | None:
         return self.readings.get((slug, key))
+
+    @property
+    def client_id(self) -> str:
+        return make_session_client_id(self.settings.username, self.entry_id)
+
+    def heartbeat_at(self, slug: str, key: str) -> datetime | None:
+        """Zeitpunkt des letzten Heartbeats nach lokaler Uhr (nie in der Zukunft)."""
+        return self.received_at.get((slug, key))
 
     def snapshot(self) -> dict[str, Any]:
         """Fuer Diagnosedaten: keine Werte, nur Struktur und Zeitstempel."""
@@ -200,16 +248,18 @@ class ResqioHub:
         if reason.is_failure:
             _LOGGER.warning("RESQIO-Broker hat die Verbindung abgelehnt (Code %s)", reason.value)
             if reason.value in _AUTH_FAILURE_CODES:
-                # Falsche oder gesperrte Zugangsdaten werden durch Wiederholen nie richtig:
-                # Schleife beenden und die Neukopplung anstossen.
-                client.disconnect()
+                # Falsche oder gesperrte Zugangsdaten: Neukopplung anstossen, aber nur noch selten
+                # erneut versuchen (der Broker kann auch kurz seine Rechte neu geladen haben).
+                client.reconnect_delay_set(min_delay=AUTH_RETRY_SECONDS, max_delay=AUTH_RETRY_SECONDS)
                 self.hass.loop.call_soon_threadsafe(self._handle_auth_failure)
             return
+        client.reconnect_delay_set(min_delay=1, max_delay=60)
         session_present = bool(getattr(flags, "session_present", False))
         self._replay_guard.on_connect(time.monotonic(), session_present=session_present)
-        # Vor dem Abonnieren verwerfen: retained Nachrichten liefern den aktuellen Stand,
-        # alles Uebrige waere nach einer Unterbrechung veraltet.
-        self.hass.loop.call_soon_threadsafe(self._reset_readings)
+        # Werte bleiben stehen (sonst wechseln alle Entitaeten kurz auf "nicht verfuegbar" und
+        # Automationen loesen erneut aus); die retained Nachrichten liefern den aktuellen Stand und
+        # was der Broker nicht mehr liefert, wird nach STALE_SWEEP_SECONDS verworfen.
+        self.hass.loop.call_soon_threadsafe(self._begin_sync)
         for topic_filter in self.settings.topic_filters():
             client.subscribe(topic_filter, qos=1)
         self.hass.loop.call_soon_threadsafe(self._set_connected, True)
@@ -224,20 +274,44 @@ class ResqioHub:
             _LOGGER.warning("RESQIO-Broker hat ein Abonnement abgelehnt; Zugang und Wehr-Freigabe pruefen")
 
     def _on_message(self, _client: Any, _userdata: Any, message: mqtt.MQTTMessage) -> None:
+        # Die Entscheidung faellt hier, im selben Thread wie on_connect/on_disconnect und zum
+        # Empfangszeitpunkt (nicht erst, wenn die Ereignisschleife die Nachricht abarbeitet).
+        retained = bool(message.retain)
+        live_ok = not retained and self._replay_guard.accepts_live_event(time.monotonic())
         self.hass.loop.call_soon_threadsafe(
             self._handle_message,
             message.topic,
             bytes(message.payload),
-            bool(message.retain),
+            retained,
+            live_ok,
         )
 
     # ------------------------------------------------------------------ Loop-Thread
 
     @callback
-    def _reset_readings(self) -> None:
-        self.readings.clear()
-        self.last_message_at.clear()
-        async_dispatcher_send(self.hass, signal_update(self.entry_id), None, None)
+    def _begin_sync(self) -> None:
+        """Neues Verbinden: merken, was der Broker erneut liefert; Rest nach kurzer Frist verwerfen."""
+        self._seen.clear()
+        self._cancel_sweep()
+        self._sweep_unsub = async_call_later(self.hass, STALE_SWEEP_SECONDS, self._sweep_stale)
+
+    @callback
+    def _cancel_sweep(self) -> None:
+        if self._sweep_unsub is not None:
+            self._sweep_unsub()
+            self._sweep_unsub = None
+
+    @callback
+    def _sweep_stale(self, _now: datetime) -> None:
+        self._sweep_unsub = None
+        changed = False
+        for key, reading in list(self.readings.items()):
+            if key in self._seen or reading.value is None or reading.kind is Kind.ALARM_EVENT:
+                continue
+            self.readings[key] = dataclasses.replace(reading, value=None)
+            changed = True
+        if changed:
+            async_dispatcher_send(self.hass, signal_update(self.entry_id), None, None)
 
     @callback
     def _handle_auth_failure(self) -> None:
@@ -254,6 +328,7 @@ class ResqioHub:
             return
         self.connected = connected
         if connected:
+            self.auth_failed = False
             if self.last_connected_at is not None:
                 self.reconnect_count += 1
             self.last_connected_at = dt_util.utcnow()
@@ -300,20 +375,22 @@ class ResqioHub:
         return f"long_outage_{self.entry_id}"
 
     @callback
-    def _handle_message(self, topic: str, payload: bytes, retained: bool) -> None:
+    def _handle_message(self, topic: str, payload: bytes, retained: bool, live_ok: bool = False) -> None:
         reading = decode_reading(self.settings.topic_root, topic, payload, retained)
         if reading is None:
             return
         self.message_count += 1
         self.last_message_at[reading.slug] = dt_util.utcnow()
         key = (reading.slug, reading.key)
+        self._seen.add(key)
+        now = dt_util.utcnow()
+        beat = reading.value if reading.kind is Kind.AVAILABILITY and isinstance(reading.value, datetime) else None
+        # Retained Heartbeat (beim Verbinden): dessen Zeit gilt, hoechstens aber "jetzt"; live: Empfangszeit.
+        self.received_at[key] = min(beat, now) if (beat is not None and reading.retained) else now
 
-        if (
-            reading.kind is Kind.ALARM_EVENT
-            and reading.value
-            and not reading.retained
-            and self._replay_guard.accepts_live_event(time.monotonic())
-        ):
+        if reading.kind is Kind.ALARM_EVENT and reading.value and not reading.retained and not live_ok:
+            _LOGGER.info("Alarm-Ereignis %s verworfen (Nachlieferung nach Unterbrechung oder Neustart)", reading.value)
+        if reading.kind is Kind.ALARM_EVENT and reading.value and not reading.retained and live_ok:
             # Ein Alarm-Ereignis loest nur aus, wenn es live ankommt. Retained Nachrichten
             # beim Verbinden waeren sonst ein falscher Alarm beim Start von Home Assistant, und
             # nachgelieferte Nachrichten einer alten persistenten Session ebenso (ReplayGuard).
@@ -329,5 +406,6 @@ class ResqioHub:
 
 
 def _shutdown(client: mqtt.Client) -> None:
-    client.loop_stop()
+    # Erst trennen (DISCONNECT senden), dann die Schleife beenden.
     client.disconnect()
+    client.loop_stop()

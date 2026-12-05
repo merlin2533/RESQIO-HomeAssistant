@@ -54,8 +54,8 @@ class ResqioBridgeBinarySensor(ResqioEntity, BinarySensorEntity):
 
     @property
     def _beat(self) -> datetime | None:
-        raw = self._raw
-        return raw if isinstance(raw, datetime) else None
+        """Lokaler Empfangszeitpunkt des letzten Heartbeats (unabhaengig von der Uhr des Servers)."""
+        return self._hub.heartbeat_at(self._slug, self._key)
 
     @property
     def _fresh(self) -> bool:
@@ -66,11 +66,12 @@ class ResqioBridgeBinarySensor(ResqioEntity, BinarySensorEntity):
 
     @property
     def available(self) -> bool:
-        return self._hub.connected and self._fresh
+        # Immer verfuegbar: "Bridge offline" soll als "aus" sichtbar sein und Automationen ausloesen koennen.
+        return True
 
     @property
     def is_on(self) -> bool:
-        return self._fresh
+        return self._hub.connected and self._fresh
 
     def _cancel_expiry(self) -> None:
         if self._expiry_unsub is not None:

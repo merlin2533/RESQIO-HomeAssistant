@@ -62,7 +62,9 @@ def test_auth_rejection_stops_reconnect_and_requests_reauth(code: int, sent: lis
     hub = hub_module.ResqioHub(_hass(), "entry", _settings(), on_auth_failed=lambda: started.append(True))
     client = MagicMock()
     hub._on_connect(client, None, None, _reason(code, failure=True), None)
-    client.disconnect.assert_called_once()
+    client.reconnect_delay_set.assert_called_with(
+        min_delay=hub_module.AUTH_RETRY_SECONDS, max_delay=hub_module.AUTH_RETRY_SECONDS
+    )
     client.subscribe.assert_not_called()
     assert hub.auth_failed is True and hub.connected is False
     assert started == [True]
@@ -80,18 +82,24 @@ def test_other_connect_failure_keeps_retrying(sent: list[tuple[Any, ...]]) -> No
     assert hub.auth_failed is False and started == []
 
 
-def test_connect_discards_stale_readings_before_subscribing(sent: list[tuple[Any, ...]]) -> None:
+def test_connect_keeps_readings_and_sweeps_unseen_ones(
+    sent: list[tuple[Any, ...]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(hub_module, "async_call_later", MagicMock())
     hub = hub_module.ResqioHub(_hass(), "entry", _settings())
-    hub.readings[("hauptwache", "alarm/state")] = Reading("hauptwache", "alarm/state", Kind.ALARM_STATE, "", True, True)
-    hub.last_message_at["hauptwache"] = object()  # type: ignore[assignment]
-    order: list[str] = []
+    kept = Reading("hauptwache", "alarm/state", Kind.ALARM_STATE, "", True, True)
+    gone = Reading("hauptwache", "maintenance/open/total", Kind.MAINTENANCE_TOTAL, "", 3, True)
+    hub.readings[("hauptwache", "alarm/state")] = kept
+    hub.readings[("hauptwache", "maintenance/open/total")] = gone
     client = MagicMock()
-    client.subscribe.side_effect = lambda *_a, **_k: order.append(f"subscribe:{len(hub.readings)}")
     hub._on_connect(client, None, None, _reason(0, failure=False), None)
-    assert order == ["subscribe:0"]
-    assert hub.readings == {} and hub.last_message_at == {}
-    assert hub.connected is True
-    assert ("resqio_update_entry", None, None) in sent
+    # Werte bleiben beim Verbinden stehen (keine Fehlausloesung durch "nicht verfuegbar").
+    assert len(hub.readings) == 2 and hub.connected is True
+    client.subscribe.assert_called()
+    hub._handle_message("HomeAssistant/hauptwache/alarm/state", b"idle", True)
+    hub._sweep_stale(None)  # type: ignore[arg-type]
+    assert hub.readings[("hauptwache", "alarm/state")].value is False
+    assert hub.readings[("hauptwache", "maintenance/open/total")].value is None
 
 
 def test_first_result_wait_returns_after_timeout() -> None:
@@ -195,8 +203,14 @@ def test_live_alarm_event_on_fresh_session_triggers(sent: list[tuple[Any, ...]])
     hub = hub_module.ResqioHub(_hass(), "entry", _settings())
     hub._on_connect(MagicMock(), None, _flags(False), _reason(0, failure=False), None)
     sent.clear()
-    hub._handle_message("HomeAssistant/hauptwache/alarm/event", b"neu", False)
+    hub._handle_message("HomeAssistant/hauptwache/alarm/event", b"neu", False, True)
     assert any(args and args[0] == hub_module.signal_alarm_event("entry") for args in sent)
+
+
+def test_replayed_alarm_event_is_dropped(sent: list[tuple[Any, ...]]) -> None:
+    hub = hub_module.ResqioHub(_hass(), "entry", _settings())
+    hub._handle_message("HomeAssistant/hauptwache/alarm/event", b"neu", False, False)
+    assert not any(args and args[0] == hub_module.signal_alarm_event("entry") for args in sent)
 
 
 def test_operation_client_is_persistent_and_probe_is_not() -> None:
