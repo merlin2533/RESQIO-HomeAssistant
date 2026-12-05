@@ -45,13 +45,6 @@ class ResqioCalendar(ResqioEntity, CalendarEntity):
         self._vehicle_id = vehicle_id
         self._attr_icon = "mdi:calendar-clock"
 
-    @property
-    def name(self) -> str | None:
-        """Je Fahrzeug: Name aus den Reservierungsdaten, sonst aus dem Fahrzeugstatus, sonst die Kennung."""
-        if self._kind is not Kind.RESERVATIONS_VEHICLE or self._vehicle_id is None:
-            return super().name
-        return "Reservierungen"
-
     @callback
     def _handle_update(self, slug: str | None, key: str | None) -> None:
         # Der Fahrzeugname kann aus dem Statusthema stammen; dann auch dessen Aenderungen beachten.
@@ -152,7 +145,7 @@ def _build(hub: ResqioHub, slug: str, key: str, kind: Kind, ident: str) -> list[
             ResqioSummaryCalendar(hub, slug),
         ]
     if kind is Kind.RESERVATIONS_VEHICLE:
-        return [ResqioCalendar(hub, slug, key, kind, vehicle_id=ident)]
+        return [ResqioCalendar(hub, slug, key, kind, translation_key="vehicle_reservations", vehicle_id=ident)]
     return []
 
 

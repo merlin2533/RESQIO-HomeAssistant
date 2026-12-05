@@ -174,7 +174,6 @@ def _reservation(ident: str, value: Any) -> Reading:
 def test_vehicle_calendar_name_is_plain_and_device_carries_the_vehicle() -> None:
     fms = Reading("hauptwache", "vehicles/lf-10/fms", Kind.VEHICLE_FMS, "lf-10", FmsValue(2, "x", "LF 10/6"), True)
     calendar = _calendar(_hub_with(_reservation("lf-10", {"name": None, "items": []}), fms))
-    assert calendar.name == "Reservierungen"
     assert calendar.device_info["name"] == "LF 10/6"
 
 

@@ -15,6 +15,7 @@ from typing import Any
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
@@ -65,6 +66,7 @@ class ResqioEntity(Entity):
         vehicle: tuple[str, str] | None = None,
     ) -> None:
         self._hub = hub
+        self._vehicle = vehicle
         self._slug = slug
         self._key = key
         self._field = field
@@ -81,6 +83,8 @@ class ResqioEntity(Entity):
                 name=f"RESQIO {hub.department_name(slug)}",
                 manufacturer=MANUFACTURER,
                 model=MODEL,
+                sw_version=hub.settings.server_version,
+                configuration_url=hub.settings.server_url,
             )
         else:
             # Je Fahrzeug ein eigenes Geraet unter dem Geraet der Feuerwehr.
@@ -101,7 +105,22 @@ class ResqioEntity(Entity):
     @callback
     def _handle_update(self, slug: str | None, key: str | None) -> None:
         if slug is None or (slug == self._slug and key == self._key):
+            self._sync_vehicle_device()
             self.async_write_ha_state()
+
+    def _sync_vehicle_device(self) -> None:
+        """Fahrzeugname (Funkrufname) erst mit dem ersten Wert bekannt: Geraetenamen nachziehen."""
+        if self._vehicle is None or self.hass is None:
+            return
+        vehicle_id, current = self._vehicle
+        label = vehicle_label(self._hub, self._slug, vehicle_id)
+        if label == current:
+            return
+        self._vehicle = (vehicle_id, label)
+        registry = dr.async_get(self.hass)
+        device = registry.async_get_device(identifiers=self._attr_device_info["identifiers"])
+        if device is not None and device.name_by_user is None and device.name != label:
+            registry.async_update_device(device.id, name=label)
 
     @property
     def _raw(self) -> Any:
@@ -175,9 +194,11 @@ async def async_setup_dynamic(
         _add(build(hub, reading.slug, reading.key, reading.kind, reading.ident))
 
     # Wiederherstellung aus der Entity-Registry (ohne Topic-Wert: unavailable bis Nachricht).
+    # Eintraege, die es nicht mehr gibt (entfernte Wehr, nicht mehr angebotene Entitaet), werden bereinigt.
     registry = er.async_get(hass)
     restore_ids: set[str] = set()
-    restore_keys: set[tuple[str, str]] = set()
+    by_key: dict[tuple[str, str], list[er.RegistryEntry]] = {}
+    slugs = {dept.slug for dept in hub.settings.departments}
     for reg_entry in er.async_entries_for_config_entry(registry, entry.entry_id):
         if reg_entry.domain != platform or not reg_entry.unique_id:
             continue
@@ -185,14 +206,21 @@ async def async_setup_dynamic(
         if parsed is None:
             continue
         slug, key = parsed
+        if slug not in slugs:
+            registry.async_remove(reg_entry.entity_id)
+            continue
         restore_ids.add(reg_entry.unique_id)
-        restore_keys.add((slug, key))
-    for slug, key in sorted(restore_keys):
+        by_key.setdefault((slug, key), []).append(reg_entry)
+    for (slug, key), reg_entries in sorted(by_key.items()):
         classified = classify_path(tuple(key.split("/")))
         if classified is None:
             continue
         kind, ident = classified
         restored = build(hub, slug, key, kind, ident)
+        if not restored and not key.startswith(f"{DIAGNOSTIC_PREFIX}/") and kind is not Kind.ALARM_EVENT:
+            for reg_entry in reg_entries:
+                registry.async_remove(reg_entry.entity_id)
+            continue
         async_add_entities([e for e in restored if e.unique_id in restore_ids])
         known.update(e.unique_id for e in restored if e.unique_id in restore_ids)
 

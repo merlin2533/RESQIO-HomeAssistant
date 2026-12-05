@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import re
 from datetime import UTC, datetime, timedelta
@@ -680,3 +681,36 @@ def test_every_platform_module_defines_setup() -> None:
     for name in platforms:
         source = (base / f"{name.lower()}.py").read_text(encoding="utf-8")
         assert "async def async_setup_entry" in source, name
+
+
+def test_strict_bool_and_tls_notice() -> None:
+    assert p._strict_bool("false") is False and p._strict_bool("true") is True
+    assert p._strict_bool(0) is False and p._strict_bool(None) is False
+    plain = p.ConnectionSettings(
+        broker_host="resqio.example.de",
+        broker_port=1883,
+        broker_tls=False,
+        username="ha_x",
+        password="pw",
+        topic_root="HomeAssistant",
+        departments=(p.Department(slug="a", name="A"),),
+        ca_pem=None,
+        server_url="https://resqio.example.de",
+        server_version=None,
+        broker_transport="tcp",
+        ws_path="/mqtt",
+    )
+    assert p.effective_tls_warning({}, plain) == ""
+    local = dataclasses.replace(plain, broker_host="192.168.1.5")
+    assert p.effective_tls_warning({"tls_warning": "Achtung"}, plain) == "Achtung"
+    assert p.effective_tls_warning({}, local) is None
+
+
+def test_camera_url_blocking_and_frame_scan() -> None:
+    assert p.is_blocked_camera_url("http://169.254.169.254/latest/meta-data")
+    assert p.is_blocked_camera_url("http://supervisor/core/api")
+    assert p.is_blocked_camera_url("http://0.0.0.0/x")
+    assert not p.is_blocked_camera_url("http://192.168.1.50:8080/stream")
+    frame = b"\xff\xd8abc\xff\xd9"
+    assert p.first_jpeg(bytearray(b"junk" + frame + b"more")) == frame
+    assert p.first_jpeg(bytearray(b"\xff\xd8abc")) is None

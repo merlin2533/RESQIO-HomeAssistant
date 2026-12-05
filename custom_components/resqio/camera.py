@@ -12,28 +12,17 @@ from typing import Any
 import aiohttp
 from homeassistant.components.camera import Camera, CameraEntityFeature
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .entity import ResqioEntity, async_setup_dynamic
 from .hub import ResqioHub
-from .parsing import Kind
+from .parsing import Kind, first_jpeg, is_blocked_camera_url
 
 FRAME_TIMEOUT_SECONDS = 10
 MAX_FRAME_BYTES = 2_000_000
-_JPEG_START = b"\xff\xd8"
-_JPEG_END = b"\xff\xd9"
-
-
-def first_jpeg(buffer: bytes) -> bytes | None:
-    """Schneidet das erste vollstaendige JPEG aus einem MJPEG-Datenstrom (None = noch unvollstaendig)."""
-    start = buffer.find(_JPEG_START)
-    if start < 0:
-        return None
-    end = buffer.find(_JPEG_END, start + 2)
-    return buffer[start : end + 2] if end >= 0 else None
 
 
 class ResqioCamera(ResqioEntity, Camera):
@@ -43,6 +32,7 @@ class ResqioCamera(ResqioEntity, Camera):
         ResqioEntity.__init__(self, hub, slug, key, translation_key="camera")
         Camera.__init__(self)
         self._slot = slot
+        self._last_type: str | None = None
 
     def _info(self) -> dict[str, Any] | None:
         value = self._raw
@@ -60,25 +50,43 @@ class ResqioCamera(ResqioEntity, Camera):
 
     async def stream_source(self) -> str | None:
         info = self._info()
-        return str(info["url"]) if info and info["type"] == "hls" else None
+        if not info or info["type"] != "hls" or is_blocked_camera_url(info["url"]):
+            return None
+        return str(info["url"])
+
+    @callback
+    def _handle_update(self, slug: str | None, key: str | None) -> None:
+        info = self._info()
+        kind = info["type"] if info else None
+        if kind != self._last_type and hasattr(self, "async_refresh_providers"):
+            # Typ (z. B. nach dem Neustart: erst unbekannt, dann HLS) geaendert: Stream-Faehigkeit neu bestimmen.
+            self._last_type = kind
+            self.hass.async_create_task(self.async_refresh_providers())
+        super()._handle_update(slug, key)
 
     async def async_camera_image(self, width: int | None = None, height: int | None = None) -> bytes | None:
         info = self._info()
         if not info or info["type"] != "mjpeg":
             return None
+        if is_blocked_camera_url(info["url"]):
+            return None
         session = async_get_clientsession(self.hass)
         try:
             async with asyncio.timeout(FRAME_TIMEOUT_SECONDS):
-                async with session.get(info["url"]) as response:
+                # Keine Weiterleitungen: eine Kamera-Adresse darf nicht auf interne Dienste umleiten.
+                async with session.get(info["url"], allow_redirects=False) as response:
                     response.raise_for_status()
                     if "image/jpeg" in response.headers.get("Content-Type", ""):
-                        return await response.read()
-                    buffer = b""
+                        data = await response.content.read(MAX_FRAME_BYTES + 1)
+                        return data if len(data) <= MAX_FRAME_BYTES else None
+                    buffer = bytearray()
+                    scanned = 0
                     async for chunk in response.content.iter_chunked(8192):
                         buffer += chunk
-                        frame = first_jpeg(buffer)
+                        frame = first_jpeg(buffer, scanned)
                         if frame is not None:
                             return frame
+                        scanned = max(0, len(buffer) - 1)
                         if len(buffer) > MAX_FRAME_BYTES:
                             return None
         except (TimeoutError, aiohttp.ClientError):
