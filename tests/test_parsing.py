@@ -605,3 +605,29 @@ def test_replay_guard_allows_replay_after_short_gap_only() -> None:
     guard.on_connect(400.0, session_present=True)  # 200 s Luecke: veraltet
     assert guard.accepts_live_event(401.0) is False
     assert guard.accepts_live_event(411.0) is True
+
+
+def test_classify_new_topics() -> None:
+    assert p.classify_path(("alarm", "vehicles", "alerted")) == (p.Kind.ALARM_VEHICLES_ALERTED, "")
+    assert p.classify_path(("alarm", "last")) == (p.Kind.ALARM_LAST, "")
+    assert p.classify_path(("exercises", "upcoming")) == (p.Kind.EXERCISES_UPCOMING, "")
+    assert p.classify_path(("deadlines", "loans_overdue")) == (p.Kind.DEADLINE, "loans_overdue")
+    assert p.classify_path(("deadlines", "unbekannt")) is None
+
+
+def test_parse_alerted_and_deadline_and_last() -> None:
+    text = '{"count": 2, "items": [{"id": "v1", "name": "LF 10"}, {"id": "v2"}]}'
+    assert p.parse_value(p.Kind.ALARM_VEHICLES_ALERTED, text) == {"count": 2, "names": ["LF 10", p.humanize_slug("v2")]}
+    assert p.parse_value(p.Kind.ALARM_VEHICLES_ALERTED, '{"count": -1}') is None
+    assert p.parse_value(p.Kind.DEADLINE, "4") == 4
+    assert p.parse_value(p.Kind.DEADLINE, "x") is None
+    last = p.parse_value(
+        p.Kind.ALARM_LAST, '{"keyword": "B1", "category": "einsatz", "alarm_time": "2026-11-01T10:00:00Z"}'
+    )
+    assert last["keyword"] == "B1" and last["alarm_time"] is not None
+
+
+def test_exercises_upcoming_uses_calendar_items() -> None:
+    text = '[{"id": "e1", "title": "Übung", "type": "uebung", "start": "2026-11-05T18:00:00Z", "end": "2026-11-05T20:00:00Z"}]'
+    items = p.parse_value(p.Kind.EXERCISES_UPCOMING, text)
+    assert items and items[0]["title"] == "Übung"

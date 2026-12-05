@@ -36,6 +36,7 @@ FMS_LABELS: dict[int, str] = {
 }
 
 # Personal-Zusammenfassung (Datengruppe 7): nur Zahlen, keine Namen.
+DEADLINE_KEYS: tuple[str, ...] = ("maintenance_overdue", "recalls_open", "loans_overdue")
 PERSONNEL_METRICS: tuple[str, ...] = ("accepted", "tentative", "declined", "pending", "present")
 
 # Alarm-Ereignisse aus `<wehr>/alarm/event` (nicht retained).
@@ -87,6 +88,10 @@ class Kind(StrEnum):
     ALARM_EVENT = "alarm_event"
     ALARM_COORDINATES = "alarm_coordinates"
     ALARM_VEHICLE_COUNT = "alarm_vehicle_count"
+    ALARM_VEHICLES_ALERTED = "alarm_vehicles_alerted"
+    ALARM_LAST = "alarm_last"
+    EXERCISES_UPCOMING = "exercises_upcoming"
+    DEADLINE = "deadline"
     VEHICLE_FMS = "vehicle_fms"
     PERSONNEL = "personnel"
     MAINTENANCE_TOTAL = "maintenance_total"
@@ -166,6 +171,14 @@ def classify_path(parts: tuple[str, ...]) -> tuple[Kind, str] | None:
             return Kind.ALARM_COORDINATES, ""
         case ("alarm", "vehicles", "count"):
             return Kind.ALARM_VEHICLE_COUNT, ""
+        case ("alarm", "vehicles", "alerted"):
+            return Kind.ALARM_VEHICLES_ALERTED, ""
+        case ("alarm", "last"):
+            return Kind.ALARM_LAST, ""
+        case ("exercises", "upcoming"):
+            return Kind.EXERCISES_UPCOMING, ""
+        case ("deadlines", name) if name in DEADLINE_KEYS:
+            return Kind.DEADLINE, name
         case ("vehicles", vehicle_id, "fms") if _IDENT_RE.match(vehicle_id):
             return Kind.VEHICLE_FMS, vehicle_id
         case ("personnel", metric) if metric in PERSONNEL_METRICS:
@@ -232,8 +245,12 @@ def parse_value(kind: Kind, text: str) -> Any:
             return parse_heartbeat(text)
         case Kind.ALARM_STATE:
             return _parse_bool_word(text, "alarm", "idle")
-        case Kind.ALARM_ACTIVE:
+        case Kind.ALARM_ACTIVE | Kind.ALARM_LAST:
             return parse_alarm_active(text)
+        case Kind.ALARM_VEHICLES_ALERTED:
+            return parse_alerted(text)
+        case Kind.DEADLINE:
+            return parse_count(text)
         case Kind.ALARM_LOCATION | Kind.ALARM_TEXT:
             return _clean_text(text)
         case Kind.ALARM_EVENT:
@@ -255,7 +272,7 @@ def parse_value(kind: Kind, text: str) -> Any:
             return parse_gauge(text)
         case Kind.EVENT_NEXT:
             return parse_event(text)
-        case Kind.EVENT_UPCOMING:
+        case Kind.EVENT_UPCOMING | Kind.EXERCISES_UPCOMING:
             return parse_calendar_items(text, reservation=False)
         case Kind.RESERVATIONS_ALL | Kind.RESERVATIONS_VEHICLE:
             return parse_reservations(text)
@@ -264,6 +281,23 @@ def parse_value(kind: Kind, text: str) -> Any:
         case Kind.ROAD_CLOSURES:
             return parse_closures(text)
     return None
+
+
+def parse_alerted(text: str) -> dict[str, Any] | None:
+    """`{"count": 2, "items": [{"id": "v1", "name": "LF 10"}]}` (alarmierte Fahrzeuge)."""
+    data = _load_json_dict(text)
+    if data is None:
+        return None
+    count = _as_int(data.get("count"))
+    if count is None or count < 0:
+        return None
+    items = data.get("items")
+    names = [
+        _clean_text(str(item.get("name") or "")) or humanize_slug(str(item.get("id") or ""))
+        for item in (items if isinstance(items, list) else [])
+        if isinstance(item, dict)
+    ]
+    return {"count": count, "names": names}
 
 
 def parse_count(text: str) -> int | None:
