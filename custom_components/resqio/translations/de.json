@@ -45,7 +45,7 @@
       },
       "tls_notice": {
         "title": "Verbindung nicht verschlüsselt",
-        "description": "Die Verbindung zum RESQIO-Broker ist nicht verschlüsselt. Zugangsdaten und Alarmdaten würden ungeschützt durch das Netz laufen. {detail}\\n\\nFahren Sie nur fort, wenn die Verbindung in einem vertrauenswürdigen Netz verläuft, oder bitten Sie Ihren Administrator, eine verschlüsselte Verbindung einzurichten."
+        "description": "Die Verbindung zum RESQIO-Broker ist nicht verschlüsselt. Zugangsdaten und Alarmdaten würden ungeschützt durch das Netz laufen. {detail}\n\nFahren Sie nur fort, wenn die Verbindung in einem vertrauenswürdigen Netz verläuft, oder bitten Sie Ihren Administrator, eine verschlüsselte Verbindung einzurichten."
       }
     },
     "error": {
@@ -84,6 +84,9 @@
       },
       "connection": {
         "name": "Verbindung"
+      },
+      "vehicle_alerted": {
+        "name": "Alarmiert"
       }
     },
     "sensor": {
@@ -170,6 +173,12 @@
       },
       "last_text": {
         "name": "Letzter Alarm: Text"
+      },
+      "vehicle_last_keyword": {
+        "name": "Letzter Einsatz: Stichwort"
+      },
+      "vehicle_last_time": {
+        "name": "Letzter Einsatz: Zeit"
       }
     },
     "device_tracker": {

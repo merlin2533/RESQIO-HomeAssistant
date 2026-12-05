@@ -23,7 +23,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import DOMAIN, MANUFACTURER, MODEL, signal_new_topic, signal_update
 from .hub import ResqioHub
-from .parsing import MAX_STATE_LENGTH, Kind, classify_path
+from .parsing import MAX_STATE_LENGTH, FmsValue, Kind, classify_path, humanize_slug
 
 BuildFn = Callable[[ResqioHub, str, str, Kind, str], list[Entity]]
 
@@ -37,6 +37,14 @@ def jsonable(value: Any) -> Any:
     if isinstance(value, (list, tuple)):
         return [jsonable(v) for v in value]
     return value
+
+
+def vehicle_label(hub: ResqioHub, slug: str, vehicle_id: str) -> str:
+    """Fahrzeugname (Funkrufname) aus dem FMS-Topic, sonst die lesbar gemachte Kennung."""
+    fms = hub.reading(slug, f"vehicles/{vehicle_id}/fms")
+    if fms is not None and isinstance(fms.value, FmsValue) and fms.value.name:
+        return fms.value.name
+    return humanize_slug(vehicle_id)
 
 
 class ResqioEntity(Entity):

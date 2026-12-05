@@ -163,15 +163,11 @@ def _reservation(ident: str, value: Any) -> Reading:
     return Reading("hauptwache", f"reservations/vehicle/{ident}", Kind.RESERVATIONS_VEHICLE, ident, value, True)
 
 
-def test_calendar_name_prefers_payload_then_fms_then_fallback() -> None:
+def test_vehicle_calendar_name_is_plain_and_device_carries_the_vehicle() -> None:
     fms = Reading("hauptwache", "vehicles/lf-10/fms", Kind.VEHICLE_FMS, "lf-10", FmsValue(2, "x", "LF 10/6"), True)
-    assert _calendar(_hub_with(_reservation("lf-10", {"name": "Löschfahrzeug", "items": []}), fms)).name == (
-        "Reservierungen Löschfahrzeug"
-    )
-    assert _calendar(_hub_with(_reservation("lf-10", {"name": None, "items": []}), fms)).name == (
-        "Reservierungen LF 10/6"
-    )
-    assert _calendar(_hub_with(_reservation("lf-10", {"name": None, "items": []}))).name == "Reservierungen Lf 10"
+    calendar = _calendar(_hub_with(_reservation("lf-10", {"name": None, "items": []}), fms))
+    assert calendar.name == "Reservierungen"
+    assert calendar.device_info["name"] == "LF 10/6"
 
 
 def test_calendar_reads_items_from_object_payload() -> None:

@@ -29,7 +29,7 @@ cards:
   - type: entities
     title: Fahrzeuge
     entities:
-      - entity: sensor.resqio_hauptwache_lf_10_fms
+      - entity: sensor.lf_10_fms_status
         name: LF 10
       - entity: sensor.resqio_hauptwache_fahrzeuge_ausgerueckt
         name: Ausgerückt

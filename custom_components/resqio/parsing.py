@@ -93,6 +93,8 @@ class Kind(StrEnum):
     EXERCISES_UPCOMING = "exercises_upcoming"
     DEADLINE = "deadline"
     CAMERA = "camera"
+    VEHICLE_ALERTED = "vehicle_alerted"
+    VEHICLE_LAST = "vehicle_last"
     VEHICLE_FMS = "vehicle_fms"
     PERSONNEL = "personnel"
     MAINTENANCE_TOTAL = "maintenance_total"
@@ -184,6 +186,10 @@ def classify_path(parts: tuple[str, ...]) -> tuple[Kind, str] | None:
             return Kind.DEADLINE, name
         case ("vehicles", vehicle_id, "fms") if _IDENT_RE.match(vehicle_id):
             return Kind.VEHICLE_FMS, vehicle_id
+        case ("vehicles", vehicle_id, "alerted") if _IDENT_RE.match(vehicle_id):
+            return Kind.VEHICLE_ALERTED, vehicle_id
+        case ("vehicles", vehicle_id, "last") if _IDENT_RE.match(vehicle_id):
+            return Kind.VEHICLE_LAST, vehicle_id
         case ("personnel", metric) if metric in PERSONNEL_METRICS:
             return Kind.PERSONNEL, metric
         case ("maintenance", "open", "total"):
@@ -256,6 +262,10 @@ def parse_value(kind: Kind, text: str) -> Any:
             return parse_count(text)
         case Kind.CAMERA:
             return parse_camera(text)
+        case Kind.VEHICLE_ALERTED:
+            return _parse_bool_word(text, "true", "false")
+        case Kind.VEHICLE_LAST:
+            return parse_alarm_active(text)
         case Kind.ALARM_LOCATION | Kind.ALARM_TEXT:
             return _clean_text(text)
         case Kind.ALARM_EVENT:

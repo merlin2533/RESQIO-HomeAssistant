@@ -1,0 +1,56 @@
+blueprint:
+  name: RESQIO – Tor öffnen, wenn das Fahrzeug alarmiert wird
+  description: >-
+    Öffnet das Tor einer Fahrzeughalle, sobald genau dieses Fahrzeug für einen Einsatz alarmiert
+    wird. Es öffnet nur das Tor des alarmierten Fahrzeugs, nicht alle Tore. Legen Sie für jedes
+    Fahrzeug bzw. jede Halle eine eigene Automation aus diesem Blueprint an.
+
+
+    Auslöser ist die Entität „Alarmiert“ am Gerät des Fahrzeugs (Datengruppe „Fahrzeuge“ im
+    RESQIO-Zugang). Sie schaltet auf „an“, sobald das Fahrzeug dem Einsatz zugewiesen ist, und wieder
+    auf „aus“, wenn der Alarm endet.
+  domain: automation
+  input:
+    fahrzeug_alarmiert:
+      name: Fahrzeug „Alarmiert“
+      description: Binärsensor „Alarmiert“ des Fahrzeugs, dessen Tor sich öffnen soll.
+      selector:
+        entity:
+          domain: binary_sensor
+    tore:
+      name: Tor(e) dieses Fahrzeugs
+      selector:
+        target:
+          entity:
+            domain: cover
+    verzoegerung:
+      name: Verzögerung vor dem Öffnen (Sekunden)
+      default: 0
+      selector:
+        number:
+          min: 0
+          max: 120
+          step: 1
+          unit_of_measurement: s
+          mode: slider
+
+variables:
+  wartezeit: !input verzoegerung
+
+trigger:
+  - trigger: state
+    entity_id: !input fahrzeug_alarmiert
+    from: "off"
+    to: "on"
+
+action:
+  - if:
+      - condition: template
+        value_template: "{{ wartezeit | int(0) > 0 }}"
+    then:
+      - delay:
+          seconds: "{{ wartezeit | int(0) }}"
+  - action: cover.open_cover
+    target: !input tore
+
+mode: single
