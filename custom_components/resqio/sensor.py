@@ -12,7 +12,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .entity import ResqioDiagnosticEntity, ResqioEntity, ResqioStateMixin, async_setup_dynamic, jsonable
+from .entity import ResqioDiagnosticEntity, ResqioEntity, ResqioStateMixin, async_setup_dynamic, jsonable, vehicle_label
 from .hub import ResqioHub
 from .parsing import MAX_STATE_LENGTH, PERSONNEL_METRICS, FmsValue, Kind, humanize_slug
 
@@ -262,10 +262,35 @@ def _build(hub: ResqioHub, slug: str, key: str, kind: Kind, ident: str) -> list[
                     key,
                     _fms_label,
                     name="FMS-Status",
-                    vehicle=(ident, display),
+                    vehicle=(ident, vehicle_label(hub, slug, ident) if display == ident else display),
                     attributes=lambda v: {"fms": v.fms, "fahrzeug": v.name} if isinstance(v, FmsValue) else {},
                     icon="mdi:car-emergency",
                 )
+            ]
+
+        case Kind.VEHICLE_LAST:
+            label = (ident, vehicle_label(hub, slug, ident))
+            return [
+                ResqioSensor(
+                    hub,
+                    slug,
+                    key,
+                    _field("keyword"),
+                    field="keyword",
+                    translation_key="vehicle_last_keyword",
+                    vehicle=label,
+                    icon="mdi:history",
+                ),
+                ResqioSensor(
+                    hub,
+                    slug,
+                    key,
+                    _field("alarm_time"),
+                    field="alarm_time",
+                    translation_key="vehicle_last_time",
+                    vehicle=label,
+                    device_class=SensorDeviceClass.TIMESTAMP,
+                ),
             ]
 
         case Kind.PERSONNEL if ident in PERSONNEL_METRICS:

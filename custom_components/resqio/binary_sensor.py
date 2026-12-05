@@ -13,7 +13,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_track_point_in_time
 from homeassistant.util import dt as dt_util
 
-from .entity import ResqioDiagnosticEntity, ResqioEntity, async_setup_dynamic
+from .entity import ResqioDiagnosticEntity, ResqioEntity, async_setup_dynamic, vehicle_label
 from .hub import ResqioHub
 from .parsing import HEARTBEAT_MAX_AGE_SECONDS, Kind
 
@@ -110,7 +110,28 @@ class ResqioConnectionBinarySensor(ResqioDiagnosticEntity, BinarySensorEntity):
         return {"transport": self._hub.settings.broker_transport}
 
 
+class ResqioVehicleAlertedBinarySensor(ResqioEntity, BinarySensorEntity):
+    """`on`, solange das Fahrzeug dem laufenden Einsatz zugewiesen (alarmiert) ist."""
+
+    _attr_icon = "mdi:fire-truck"
+
+    def __init__(self, hub: ResqioHub, slug: str, key: str, vehicle_id: str) -> None:
+        super().__init__(
+            hub,
+            slug,
+            key,
+            translation_key="vehicle_alerted",
+            vehicle=(vehicle_id, vehicle_label(hub, slug, vehicle_id)),
+        )
+
+    @property
+    def is_on(self) -> bool:
+        return self._raw is True
+
+
 def _build(hub: ResqioHub, slug: str, key: str, kind: Kind, ident: str) -> list[Entity]:
+    if kind is Kind.VEHICLE_ALERTED:
+        return [ResqioVehicleAlertedBinarySensor(hub, slug, key, ident)]
     if kind is Kind.ALARM_STATE:
         return [ResqioAlarmBinarySensor(hub, slug, key)]
     if kind is Kind.AVAILABILITY:

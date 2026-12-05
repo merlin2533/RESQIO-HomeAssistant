@@ -16,21 +16,9 @@ from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.util import dt as dt_util
 
-from .entity import ResqioEntity, async_setup_dynamic
+from .entity import ResqioEntity, async_setup_dynamic, vehicle_label
 from .hub import ResqioHub
-from .parsing import FmsValue, Kind, humanize_slug
-
-
-def _vehicle_label_for(hub: ResqioHub, slug: str, key: str, vehicle_id: str) -> str:
-    """Fahrzeugname aus den Reservierungsdaten, sonst aus dem Fahrzeugstatus, sonst die Kennung."""
-    reading = hub.reading(slug, key)
-    raw = reading.value if reading is not None else None
-    if isinstance(raw, dict) and raw.get("name"):
-        return str(raw["name"])
-    fms = hub.reading(slug, f"vehicles/{vehicle_id}/fms")
-    if fms is not None and isinstance(fms.value, FmsValue) and fms.value.name:
-        return fms.value.name
-    return humanize_slug(vehicle_id)
+from .parsing import Kind
 
 
 class ResqioCalendar(ResqioEntity, CalendarEntity):
@@ -51,7 +39,7 @@ class ResqioCalendar(ResqioEntity, CalendarEntity):
             key,
             translation_key=translation_key,
             name=name,
-            vehicle=(vehicle_id, _vehicle_label_for(hub, slug, key, vehicle_id)) if vehicle_id else None,
+            vehicle=(vehicle_id, vehicle_label(hub, slug, vehicle_id)) if vehicle_id else None,
         )
         self._kind = kind
         self._vehicle_id = vehicle_id
@@ -63,15 +51,6 @@ class ResqioCalendar(ResqioEntity, CalendarEntity):
         if self._kind is not Kind.RESERVATIONS_VEHICLE or self._vehicle_id is None:
             return super().name
         return "Reservierungen"
-
-    def _vehicle_label(self) -> str:
-        raw = self._raw
-        if isinstance(raw, dict) and raw.get("name"):
-            return str(raw["name"])
-        fms = self._hub.reading(self._slug, f"vehicles/{self._vehicle_id}/fms")
-        if fms is not None and isinstance(fms.value, FmsValue) and fms.value.name:
-            return fms.value.name
-        return humanize_slug(self._vehicle_id or "")
 
     @callback
     def _handle_update(self, slug: str | None, key: str | None) -> None:

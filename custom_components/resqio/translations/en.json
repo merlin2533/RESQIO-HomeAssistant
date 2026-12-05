@@ -45,7 +45,7 @@
       },
       "tls_notice": {
         "title": "Connection not encrypted",
-        "description": "The connection to the RESQIO broker is not encrypted. Access data and alarm data would travel through the network unprotected. {detail}\\n\\nOnly continue if the connection runs inside a network you trust, or ask your administrator to enable an encrypted connection."
+        "description": "The connection to the RESQIO broker is not encrypted. Access data and alarm data would travel through the network unprotected. {detail}\n\nOnly continue if the connection runs inside a network you trust, or ask your administrator to enable an encrypted connection."
       }
     },
     "error": {
@@ -84,6 +84,9 @@
       },
       "connection": {
         "name": "Connection"
+      },
+      "vehicle_alerted": {
+        "name": "Alerted"
       }
     },
     "sensor": {
@@ -170,6 +173,12 @@
       },
       "last_text": {
         "name": "Last alarm: text"
+      },
+      "vehicle_last_keyword": {
+        "name": "Last mission: keyword"
+      },
+      "vehicle_last_time": {
+        "name": "Last mission: time"
       }
     },
     "device_tracker": {

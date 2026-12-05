@@ -659,3 +659,13 @@ def test_every_translation_key_has_a_name() -> None:
     for path in base.glob("*.py"):
         used |= set(re.findall(r'translation_key="([a-z_]+)"', path.read_text(encoding="utf-8")))
     assert used - names == set()
+
+
+def test_vehicle_alerted_and_last_topics() -> None:
+    assert p.classify_path(("vehicles", "v1", "alerted")) == (p.Kind.VEHICLE_ALERTED, "v1")
+    assert p.classify_path(("vehicles", "v1", "last")) == (p.Kind.VEHICLE_LAST, "v1")
+    assert p.parse_value(p.Kind.VEHICLE_ALERTED, "true") is True
+    assert p.parse_value(p.Kind.VEHICLE_ALERTED, "false") is False
+    assert p.parse_value(p.Kind.VEHICLE_ALERTED, "vielleicht") is None
+    last = p.parse_value(p.Kind.VEHICLE_LAST, '{"keyword": "B3", "alarm_time": "2026-12-05T10:00:00Z"}')
+    assert last["keyword"] == "B3" and last["alarm_time"] is not None

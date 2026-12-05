@@ -8,7 +8,7 @@ blueprint:
 
     **Auslöser „Fahrzeug im Einsatz“ (empfohlen):** Das Tor öffnet, sobald der Fahrzeugstatus
     auf „Einsatzübernahme / Anfahrt“ (Status 3) wechselt und RESQIO einen aktiven Alarm meldet.
-    Dafür wählen Sie den Fahrzeugstatus-Sensor („<Fahrzeug> FMS“) des Fahrzeugs.
+    Dafür wählen Sie den Fahrzeugstatus-Sensor („FMS-Status“ (am Gerät des Fahrzeugs)) des Fahrzeugs.
 
 
     **Auslöser „Alarm aktiv“:** Das Tor öffnet bei jedem Alarm der Wehr, unabhängig vom
@@ -17,7 +17,7 @@ blueprint:
   input:
     fahrzeug_status:
       name: Fahrzeugstatus-Sensor
-      description: Sensor „<Fahrzeug> FMS“ des Fahrzeugs, dessen Tor sich öffnen soll.
+      description: Sensor „FMS-Status“ des Fahrzeugs, dessen Tor sich öffnen soll.
       selector:
         entity:
           domain: sensor

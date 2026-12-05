@@ -1,0 +1,62 @@
+blueprint:
+  name: RESQIO – Alarmierte Fahrzeuge melden
+  description: >-
+    Löst aus, sobald für einen Einsatz Fahrzeuge alarmiert werden („es wurde gerade alarmiert“), und
+    stellt die Namen der alarmierten Fahrzeuge bereit. Damit lässt sich zum Beispiel eine
+    Benachrichtigung oder Ansage bauen: „Alarmiert: LF 20, MTW“.
+
+
+    Grundlage ist der Sensor „Fahrzeuge alarmiert“ der Wehr (Datengruppe „Fahrzeuge“). Eine
+    Nachalarmierung mit weiteren Fahrzeugen löst erneut aus.
+  domain: automation
+  input:
+    fahrzeuge_alarmiert:
+      name: Sensor „Fahrzeuge alarmiert“
+      selector:
+        entity:
+          domain: sensor
+    stichwort_sensor:
+      name: Stichwort-Sensor (optional)
+      description: Sensor „Stichwort“ der Wehr, wird als {{ stichwort }} bereitgestellt.
+      default: ""
+      selector:
+        entity:
+          domain: sensor
+    aktion:
+      name: Aktion
+      description: >-
+        Was passieren soll. Verfügbar sind {{ fahrzeuge }} (Namen, durch Komma getrennt),
+        {{ anzahl }} (Anzahl) und {{ stichwort }}. Beispiel: eine Benachrichtigung oder eine Ansage.
+      selector:
+        action:
+
+variables:
+  fahrzeuge_sensor: !input fahrzeuge_alarmiert
+  stichwort_sensor: !input stichwort_sensor
+
+trigger:
+  - trigger: state
+    entity_id: !input fahrzeuge_alarmiert
+    not_from:
+      - unavailable
+      - unknown
+    not_to:
+      - unavailable
+      - unknown
+
+condition:
+  - condition: template
+    value_template: "{{ trigger.to_state.state | int(0) > trigger.from_state.state | int(0) }}"
+
+action:
+  - variables:
+      anzahl: "{{ trigger.to_state.state | int(0) }}"
+      fahrzeuge: "{{ state_attr(fahrzeuge_sensor, 'fahrzeuge') | default([], true) | join(', ') }}"
+      stichwort: >-
+        {% set s = states(stichwort_sensor) if stichwort_sensor else '' %}
+        {{ s if s not in ['unknown', 'unavailable', ''] else '' }}
+  - alias: Aktion ausführen
+    sequence: !input aktion
+
+mode: queued
+max: 5

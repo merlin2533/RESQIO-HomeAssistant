@@ -8,8 +8,8 @@ blueprint:
   domain: automation
   input:
     alarm_ereignis:
-      name: Alarm-Ereignis
-      description: Entität „Alarm-Ereignis“ der Wehr (Gerät „RESQIO <Wehr>“).
+      name: Alarmeingang
+      description: Entität „Alarmeingang“ der Wehr (Gerät „RESQIO <Wehr>“).
       selector:
         entity:
           domain: event
@@ -60,6 +60,9 @@ trigger:
   - trigger: state
     entity_id: !input alarm_ereignis
     id: ereignis
+    not_from:
+      - unavailable
+      - unknown
 
 condition:
   - condition: template
