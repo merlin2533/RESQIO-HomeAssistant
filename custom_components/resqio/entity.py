@@ -60,7 +60,9 @@ class ResqioEntity(Entity):
         self._key = key
         self._field = field
         self._attr_translation_key = translation_key
-        self._attr_name = name
+        # Nur setzen, wenn ein Name vorgegeben ist: ein gesetztes `_attr_name = None` unterdrueckt die Uebersetzung.
+        if name is not None:
+            self._attr_name = name
         # Trennzeichen "|": Benutzername enthaelt es nicht (Validierung), Topic-Reste schon eher.
         self._attr_unique_id = "|".join([hub.base_id, slug, key, field])
         self._attr_device_info = DeviceInfo(

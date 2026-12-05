@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -641,3 +642,14 @@ def test_camera_topic_and_payload() -> None:
     assert ok == {"name": "Tor", "type": "hls", "url": "http://h/x.m3u8"}
     assert p.parse_value(p.Kind.CAMERA, json.dumps({"url": "rtsp://h/x"})) is None
     assert p.parse_value(p.Kind.CAMERA, json.dumps({"url": "https://h/x"}))["type"] == "mjpeg"
+
+
+def test_every_translation_key_has_a_name() -> None:
+    """Jeder im Code verwendete translation_key braucht einen Namen, sonst heissen Entitaeten wie das Geraet."""
+    base = Path(__file__).resolve().parents[1] / "custom_components" / "resqio"
+    translations = json.loads((base / "translations" / "de.json").read_text(encoding="utf-8"))
+    names = {key for platform in translations["entity"].values() for key in platform} | set(translations["issues"])
+    used = set()
+    for path in base.glob("*.py"):
+        used |= set(re.findall(r'translation_key="([a-z_]+)"', path.read_text(encoding="utf-8")))
+    assert used - names == set()
