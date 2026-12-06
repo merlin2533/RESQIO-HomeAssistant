@@ -1,0 +1,190 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "alarm_active": {
+        "default": "mdi:fire-alert"
+      },
+      "bridge_online": {
+        "default": "mdi:server-network"
+      },
+      "connection": {
+        "default": "mdi:lan-connect"
+      },
+      "vehicle_alerted": {
+        "default": "mdi:fire-truck"
+      }
+    },
+    "sensor": {
+      "alarm_status": {
+        "default": "mdi:fire-truck"
+      },
+      "keyword": {
+        "default": "mdi:fire-alert"
+      },
+      "alarm_time": {
+        "default": "mdi:clock-alert-outline"
+      },
+      "category": {
+        "default": "mdi:tag-outline"
+      },
+      "location": {
+        "default": "mdi:map-marker"
+      },
+      "alarm_text": {
+        "default": "mdi:text-box-outline"
+      },
+      "vehicles_out": {
+        "default": "mdi:fire-truck"
+      },
+      "personnel_accepted": {
+        "default": "mdi:account-group"
+      },
+      "personnel_tentative": {
+        "default": "mdi:account-group"
+      },
+      "personnel_declined": {
+        "default": "mdi:account-group"
+      },
+      "personnel_pending": {
+        "default": "mdi:account-group"
+      },
+      "personnel_present": {
+        "default": "mdi:account-group"
+      },
+      "maintenance_open_total": {
+        "default": "mdi:wrench-clock"
+      },
+      "defects_open_total": {
+        "default": "mdi:alert-circle-outline"
+      },
+      "events_next": {
+        "default": "mdi:calendar-star"
+      },
+      "events_upcoming": {
+        "default": "mdi:calendar-multiple"
+      },
+      "news_latest": {
+        "default": "mdi:newspaper-variant-outline"
+      },
+      "road_closures": {
+        "default": "mdi:road-variant"
+      },
+      "last_message": {
+        "default": "mdi:message-check-outline"
+      },
+      "reconnects": {
+        "default": "mdi:connection"
+      },
+      "last_keyword": {
+        "default": "mdi:history"
+      },
+      "last_category": {
+        "default": "mdi:tag-outline"
+      },
+      "last_alarm_time": {
+        "default": "mdi:history"
+      },
+      "vehicles_alerted": {
+        "default": "mdi:fire-truck"
+      },
+      "deadline_maintenance_overdue": {
+        "default": "mdi:wrench-clock"
+      },
+      "deadline_recalls_open": {
+        "default": "mdi:alert-octagon-outline"
+      },
+      "deadline_loans_overdue": {
+        "default": "mdi:clipboard-clock-outline"
+      },
+      "last_text": {
+        "default": "mdi:text-box-outline"
+      },
+      "vehicle_last_keyword": {
+        "default": "mdi:history"
+      },
+      "vehicle_last_time": {
+        "default": "mdi:history"
+      },
+      "vehicle_fms": {
+        "default": "mdi:car-emergency"
+      },
+      "personnel_qual_zugfuehrer": {
+        "default": "mdi:account-group"
+      },
+      "personnel_qual_gruppenfuehrer": {
+        "default": "mdi:account-group"
+      },
+      "personnel_qual_maschinist": {
+        "default": "mdi:account-group"
+      },
+      "personnel_qual_atemschutz": {
+        "default": "mdi:account-group"
+      },
+      "deadline_maintenance_due_soon": {
+        "default": "mdi:wrench-clock-outline"
+      },
+      "statistic_missions_year": {
+        "default": "mdi:counter"
+      },
+      "statistic_exercises_year": {
+        "default": "mdi:counter"
+      },
+      "statistic_fire_watches_year": {
+        "default": "mdi:counter"
+      },
+      "derived_fleet_ready": {
+        "default": "mdi:fire-truck"
+      },
+      "derived_fleet_busy": {
+        "default": "mdi:fire-truck"
+      },
+      "derived_fleet_not_ready": {
+        "default": "mdi:car-wrench"
+      },
+      "derived_alarm_minutes": {
+        "default": "mdi:timer-outline"
+      },
+      "derived_next_event": {
+        "default": "mdi:calendar-clock"
+      },
+      "derived_next_exercise": {
+        "default": "mdi:school-outline"
+      },
+      "derived_events_today": {
+        "default": "mdi:calendar-today"
+      }
+    },
+    "device_tracker": {
+      "alarm_position": {
+        "default": "mdi:map-marker-alert"
+      }
+    },
+    "event": {
+      "alarm_event": {
+        "default": "mdi:bell-ring"
+      }
+    },
+    "calendar": {
+      "events_calendar": {
+        "default": "mdi:calendar-clock"
+      },
+      "reservations_all": {
+        "default": "mdi:calendar-lock"
+      },
+      "exercises_calendar": {
+        "default": "mdi:school-outline"
+      },
+      "summary_calendar": {
+        "default": "mdi:calendar-multiple"
+      },
+      "vehicle_reservations": {
+        "default": "mdi:calendar-lock"
+      }
+    },
+    "camera": {
+      "camera": {
+        "default": "mdi:cctv"
+      }
+    }
+  }
+}

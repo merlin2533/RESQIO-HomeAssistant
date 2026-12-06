@@ -276,6 +276,14 @@
     "long_outage": {
       "title": "RESQIO-Broker nicht erreichbar",
       "description": "Home Assistant hat seit mehr als 10 Minuten keine Verbindung zum RESQIO-Broker ({host}). Solange kommen keine Alarme an. Prüfen Sie Netzwerk, Firewall und die Serveradresse. Sind die MQTT-Ports gesperrt, bitten Sie Ihren Administrator, den Broker über WebSockets anzubieten."
+    },
+    "integration_outdated": {
+      "title": "RESQIO-Integration aktualisieren",
+      "description": "Der RESQIO-Server verlangt mindestens Version {required}, installiert ist {installed}. Bitte die Integration über HACS aktualisieren und Home Assistant neu starten."
+    },
+    "server_newer": {
+      "title": "RESQIO-Server ist neuer als die Integration",
+      "description": "Der Server (Version {server}) nutzt ein neueres Datenformat als diese Integration ({installed}) kennt. Einige Werte fehlen eventuell. Bitte die Integration über HACS aktualisieren."
     }
   },
   "options": {
@@ -287,6 +295,17 @@
           "departments": "Feuerwehren"
         }
       }
+    }
+  },
+  "exceptions": {
+    "invalid_settings": {
+      "message": "Die gespeicherten Zugangsdaten sind ungültig ({key}). Bitte neu koppeln."
+    },
+    "invalid_ca": {
+      "message": "Das gespeicherte CA-Zertifikat ist ungültig: {error}"
+    },
+    "auth_failed": {
+      "message": "Der RESQIO-Zugang wurde abgelehnt. Bitte neu koppeln."
     }
   }
 }

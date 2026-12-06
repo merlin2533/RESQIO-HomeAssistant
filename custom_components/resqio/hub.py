@@ -25,7 +25,7 @@ from homeassistant.helpers.dispatcher import async_dispatcher_send
 from homeassistant.helpers.event import async_call_later
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN, signal_alarm_event, signal_new_topic, signal_update
+from .const import DOMAIN, INTEGRATION_VERSION, signal_alarm_event, signal_new_topic, signal_update
 from .parsing import (
     LONG_OUTAGE_SECONDS,
     TRANSPORT_WEBSOCKETS,
@@ -33,6 +33,7 @@ from .parsing import (
     Kind,
     Reading,
     ReplayGuard,
+    compatibility_issue,
     decode_reading,
     make_client_id,
     make_session_client_id,
@@ -164,6 +165,7 @@ class ResqioHub:
         self._outage_unsub: CALLBACK_TYPE | None = None
         self._sweep_unsub: CALLBACK_TYPE | None = None
         self._cap_warned = False
+        self._compat_issues: dict[str, str] = {}
         self._auth_rejections = 0
         # Schluessel, die seit dem letzten Verbinden erneut eingetroffen sind.
         self._seen: set[tuple[str, str]] = set()
@@ -178,7 +180,11 @@ class ResqioHub:
             try:
                 ssl_context = await self.hass.async_add_executor_job(build_ssl_context, self.settings.ca_pem)
             except (ssl.SSLError, ValueError, OSError) as err:
-                raise ConfigEntryError(f"Das gespeicherte CA-Zertifikat ist ungueltig: {err}") from err
+                raise ConfigEntryError(
+                    translation_domain=DOMAIN,
+                    translation_key="invalid_ca",
+                    translation_placeholders={"error": str(err)},
+                ) from err
         client_id = make_session_client_id(self.settings.username, self.entry_id)
         client = _new_client(self.settings, client_id, persistent=True)
         client.on_connect = self._on_connect
@@ -390,6 +396,33 @@ class ResqioHub:
             async_dispatcher_send(self.hass, signal_update(self.entry_id), None, None)
 
     @callback
+    def _check_compatibility(self, slug: str, info: dict[str, Any]) -> None:
+        """Versions-Handshake auswerten: Reparaturhinweis bei zu alter Integration oder neuerem Server-Protokoll."""
+        issue = compatibility_issue(info, INTEGRATION_VERSION)
+        previous = self._compat_issues.get(slug)
+        if issue == previous:
+            return
+        if previous is not None:
+            ir.async_delete_issue(self.hass, DOMAIN, f"{previous}_{self.entry_id}_{slug}")
+        if issue is None:
+            self._compat_issues.pop(slug, None)
+            return
+        self._compat_issues[slug] = issue
+        ir.async_create_issue(
+            self.hass,
+            DOMAIN,
+            f"{issue}_{self.entry_id}_{slug}",
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key=issue,
+            translation_placeholders={
+                "installed": INTEGRATION_VERSION,
+                "required": str(info.get("min_integration") or "?"),
+                "server": str(info.get("server_version") or "?"),
+            },
+        )
+
+    @callback
     def _clear_outage_issue(self) -> None:
         ir.async_delete_issue(self.hass, DOMAIN, self._issue_id)
 
@@ -406,6 +439,8 @@ class ResqioHub:
         self.last_message_at[reading.slug] = dt_util.utcnow()
         key = (reading.slug, reading.key)
         self._seen.add(key)
+        if reading.kind is Kind.BRIDGE_INFO and isinstance(reading.value, dict):
+            self._check_compatibility(reading.slug, reading.value)
         now = dt_util.utcnow()
         beat = reading.value if reading.kind is Kind.AVAILABILITY and isinstance(reading.value, datetime) else None
         # Retained Heartbeat (beim Verbinden): dessen Zeit gilt, hoechstens aber "jetzt"; live: Empfangszeit.
