@@ -156,7 +156,7 @@ Mit dem Dienst `resqio.create_alarm` legt eine Automation in RESQIO einen Einsat
 1. Unter **Enterprise → Home Assistant** beim Zugang **„Darf Alarme anlegen“** einstellen.
 2. Für die Wehr **„Alarmierung aus Home Assistant“** einschalten. Dort legen Sie auch das Standard-Stichwort und den Standardtext fest.
 
-**Nur über eine gesicherte Verbindung:** Der Dienst sendet den Alarm ausschließlich an eine `https://`-Adresse (mit geprüftem Zertifikat). Ist die RESQIO-Adresse der Integration `http://`, verweigert der Dienst das Senden, auch im Heimnetz. Ausnahme ist RESQIO auf demselben Rechner (`http://localhost` bzw. `127.0.0.1`). RESQIO selbst lehnt einen Alarm über `http://` ebenfalls ab. Grund: Die Zugangsdaten gelten auch für den MQTT-Broker und dürfen nicht im Klartext übertragen werden.
+**Nur über eine gesicherte Verbindung:** Der Dienst sendet den Alarm ausschließlich an eine `https://`-Adresse (mit geprüftem Zertifikat). Ist die RESQIO-Adresse der Integration `http://`, verweigert der Dienst das Senden, auch im Heimnetz. Ausnahme ist RESQIO auf demselben Rechner (`http://localhost` bzw. `127.0.0.1`); laufen Home Assistant oder RESQIO in Docker, zählt das nicht als derselbe Rechner. RESQIO selbst lehnt einen Alarm über `http://` ebenfalls ab. Das Zertifikat muss gültig sein; ein selbstsigniertes Zertifikat führt zu „Server nicht erreichbar“. Die Integration koppelt im Heimnetz weiterhin auch über `http://`, der Alarm geht dann aber erst nach der Umstellung auf `https://`. Grund: Die Zugangsdaten gelten auch für den MQTT-Broker und dürfen nicht im Klartext übertragen werden.
 
 **Felder** (alle optional):
 
@@ -223,7 +223,7 @@ sequence:
       text: "{{ meldetext | default('', true) }}"
 ```
 
-`hauptwache` durch das Kürzel der eigenen Wehr ersetzen (steht in RESQIO unter *Enterprise → Home Assistant*, „Kürzel in Home Assistant“). Beim Ausführen des Skripts (auch über eine Dashboard-Kachel mit „Weitere Infos“) fragt Home Assistant nach Stichwort und Text. Leere Felder ersetzt RESQIO durch die Standardwerte der Wehr.
+`hauptwache` durch das Kürzel der eigenen Wehr ersetzen (steht in RESQIO unter *Enterprise → Home Assistant*, „Kürzel in Home Assistant“). Beim Ausführen des Skripts fragt Home Assistant nach Stichwort und Text (in aktuellen Versionen auch im Infodialog, z. B. über eine Dashboard-Kachel mit „Weitere Infos“). Leere Felder ersetzt RESQIO durch die Standardwerte der Wehr.
 
 **Achtung, Schleifengefahr:** Lösen Sie **niemals** auf RESQIO-Entitäten oder -Ereignisse aus (Alarm-Sensor, `event.resqio_*`). Jeder angelegte Alarm würde sonst wieder einen neuen Alarm auslösen. Der Blueprint verwirft Auslöser aus der Integration zwar, verlassen Sie sich bei eigenen Automationen aber nicht darauf.
 
