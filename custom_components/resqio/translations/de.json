@@ -49,7 +49,7 @@
       }
     },
     "error": {
-      "insecure_url": "Unverschlüsseltes http ist nur für Server im lokalen Netz erlaubt. Bitte https verwenden.",
+      "insecure_url": "RESQIO nimmt nur eine gesicherte Verbindung an. Bitte die Adresse mit https:// eingeben (http geht nur für RESQIO auf demselben Rechner, z. B. http://localhost).",
       "pairing_failed": "Kopplung fehlgeschlagen. Bitte Server-Adresse und Code prüfen.",
       "rate_limited": "Zu viele Versuche. Bitte später erneut versuchen.",
       "cannot_connect": "Der Server oder Broker ist nicht erreichbar.",

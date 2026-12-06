@@ -540,3 +540,53 @@ def test_create_alarm_allows_loopback_http(monkeypatch: pytest.MonkeyPatch) -> N
     )
     assert result == {"mission_id": "m", "action": "created"}
     assert requests[0]["url"] == "http://127.0.0.1:3000/api/ha-bridge/alarm"
+
+
+# --------------------------------------------------------------------------- Kopplung nur ueber HTTPS
+
+
+@pytest.mark.parametrize("url", ["http://resqio.example.de", "http://192.168.1.5:3000", "http://resqio.local"])
+def test_pairing_refuses_http_even_in_lan(monkeypatch: pytest.MonkeyPatch, url: str) -> None:
+    async def fake_exchange(*_args: Any) -> Any:
+        raise AssertionError("darf ueber http nicht senden")
+
+    monkeypatch.setattr(config_flow, "_exchange_code", fake_exchange)
+    flow = config_flow.ResqioConfigFlow()
+    with pytest.raises(InvalidSettings) as failure:
+        asyncio.run(flow._async_pair({"url": url, "code": "abcd-1234"}))
+    assert failure.value.key == "insecure_url"
+
+
+@pytest.mark.parametrize("url", ["https://resqio.local", "http://localhost:3000", "http://127.0.0.1:3000"])
+def test_checked_server_url_accepts_https_and_loopback(url: str) -> None:
+    assert config_flow._checked_server_url(url) == url
+
+
+@pytest.mark.parametrize(
+    ("response", "key"),
+    [
+        (_FakeResponse(403, {"success": False, "error": "https_required"}), "insecure_url"),
+        (_FakeResponse(403, {"error": "other"}), "pairing_failed"),
+        (_FakeResponse(403, b"<html>forbidden</html>"), "pairing_failed"),
+    ],
+)
+def test_post_json_maps_server_https_required(monkeypatch: pytest.MonkeyPatch, response: Any, key: str) -> None:
+    monkeypatch.setattr(
+        config_flow, "async_get_clientsession", lambda _hass: SimpleNamespace(post=lambda *_a, **_k: response)
+    )
+    with pytest.raises(InvalidSettings) as failure:
+        asyncio.run(config_flow._exchange_code(None, "https://resqio.example.de", "ABCD1234"))
+    assert failure.value.key == key
+
+
+def test_manual_setup_refuses_http(monkeypatch: pytest.MonkeyPatch) -> None:
+    async def fake_discover(*_args: Any) -> Any:
+        raise AssertionError("darf ueber http nicht senden")
+
+    monkeypatch.setattr(config_flow, "_discover", fake_discover)
+    flow = config_flow.ResqioConfigFlow()
+    flow.hass = SimpleNamespace()  # type: ignore[assignment]
+    shown: dict[str, Any] = {}
+    flow.async_show_form = lambda **kwargs: shown.update(kwargs) or kwargs  # type: ignore[method-assign]
+    asyncio.run(flow.async_step_manual({"url": "http://192.168.1.5:3000", "username": "ha_x", "password": "pw"}))
+    assert shown["errors"] == {"base": "insecure_url"}
