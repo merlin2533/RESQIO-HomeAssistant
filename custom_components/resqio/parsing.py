@@ -769,6 +769,26 @@ def normalize_server_url(url: str) -> str:
     return cleaned
 
 
+def is_secure_transport_url(url: str) -> bool:
+    """True bei `https://` oder bei `http://` an Loopback (RESQIO auf demselben Rechner).
+
+    Strenger als `is_insecure_remote_url`: auch das Heimnetz zaehlt nicht als gesichert. Fuer Anfragen,
+    die Zugangsdaten tragen (Alarm), gilt nur diese Regel; der Server prueft dasselbe.
+    """
+    parts = urlsplit(url)
+    if parts.scheme == "https":
+        return True
+    if parts.scheme != "http":
+        return False
+    host = parts.hostname or ""
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
 def is_insecure_remote_url(url: str) -> bool:
     """True bei `http://` an einen Host ausserhalb von Loopback und privaten Netzen."""
     parts = urlsplit(url)

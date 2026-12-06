@@ -319,6 +319,9 @@
     "alarm_no_server_url": {
       "message": "No server address is stored for this entry. Please pair again."
     },
+    "alarm_https_required": {
+      "message": "Alarms are sent to RESQIO only over a secure connection (https://). Please store the RESQIO address with https:// (http:// is only allowed for RESQIO on the same machine, localhost)."
+    },
     "alarm_department_required": {
       "message": "The access belongs to several fire departments. Please provide the department code (\"department\")."
     },

@@ -16,6 +16,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .config_flow import HTTP_TIMEOUT_SECONDS, _read_json
 from .const import ALARM_PATH, DOMAIN, SERVICE_CREATE_ALARM
+from .parsing import is_secure_transport_url
 
 ATTR_ENTRY = "config_entry_id"
 ATTR_DEPARTMENT = "department"
@@ -39,6 +40,7 @@ FORBIDDEN_KEYS = {
     "department_not_allowed": "alarm_department_not_allowed",
     "department_disabled": "alarm_department_disabled",
     "disabled": "alarm_disabled",
+    "https_required": "alarm_https_required",
 }
 
 OK_STATUSES = (200, 201)
@@ -130,6 +132,10 @@ async def _async_create_alarm(hass: HomeAssistant, call: ServiceCall) -> Service
     settings = entry.runtime_data.settings
     if not settings.server_url:
         raise _fail("alarm_no_server_url", validation=True)
+    # Nur gesicherte Verbindung: die Zugangsdaten gelten auch fuer den Broker und gehen nie im Klartext
+    # uebers Netz, auch nicht im Heimnetz. Zertifikatspruefung bleibt an (Standard-Session von HA).
+    if not is_secure_transport_url(settings.server_url):
+        raise _fail("alarm_https_required", validation=True)
     body = _build_body(call.data, settings.departments)
     # Explizit gewaehlte Wehr, die in den Optionen des Eintrags abgewaehlt ist: nicht senden.
     if ATTR_DEPARTMENT in body and body[ATTR_DEPARTMENT] not in {dept.slug for dept in settings.departments}:

@@ -547,6 +547,25 @@ def test_is_insecure_remote_url(url: str, insecure: bool) -> None:
     assert p.is_insecure_remote_url(url) is insecure
 
 
+@pytest.mark.parametrize(
+    ("url", "secure"),
+    [
+        ("https://resqio.example.de", True),
+        ("https://192.168.1.5", True),
+        ("http://resqio.example.de", False),
+        ("http://192.168.1.5:3000", False),
+        ("http://resqio", False),
+        ("http://resqio.local", False),
+        ("http://localhost:3000", True),
+        ("http://127.0.0.1:3000", True),
+        ("http://[::1]:3000", True),
+        ("ftp://resqio.example.de", False),
+    ],
+)
+def test_is_secure_transport_url(url: str, secure: bool) -> None:
+    assert p.is_secure_transport_url(url) is secure
+
+
 def test_vehicle_ident_is_validated() -> None:
     assert p.classify_path(("vehicles", "bad id", "fms")) is None
     assert p.classify_path(("reservations", "vehicle", "x" * 65)) is None

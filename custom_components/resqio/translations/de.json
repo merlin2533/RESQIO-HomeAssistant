@@ -319,6 +319,9 @@
     "alarm_no_server_url": {
       "message": "Für diesen Eintrag ist keine Serveradresse gespeichert. Bitte neu koppeln."
     },
+    "alarm_https_required": {
+      "message": "Alarme gehen nur über eine gesicherte Verbindung (https://) an RESQIO. Bitte die RESQIO-Adresse mit https:// hinterlegen (http:// nur für RESQIO auf demselben Rechner, localhost)."
+    },
     "alarm_department_required": {
       "message": "Der Zugang gehört zu mehreren Wehren. Bitte das Wehr-Kürzel („department“) angeben."
     },
