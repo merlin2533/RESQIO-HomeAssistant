@@ -49,7 +49,7 @@
       }
     },
     "error": {
-      "insecure_url": "Unencrypted http is only allowed for servers in the local network. Please use https.",
+      "insecure_url": "RESQIO only accepts a secured connection. Please enter the address with https:// (http is only possible for RESQIO on the same computer, e.g. http://localhost).",
       "pairing_failed": "Pairing failed. Please check the server address and code.",
       "rate_limited": "Too many attempts. Please try again later.",
       "cannot_connect": "The server or broker cannot be reached.",

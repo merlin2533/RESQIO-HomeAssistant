@@ -47,7 +47,7 @@ from .parsing import (
     ConnectionSettings,
     InvalidSettings,
     effective_tls_warning,
-    is_insecure_remote_url,
+    is_secure_transport_url,
     normalize_pairing_code,
     normalize_server_url,
     parse_pairing_response,
@@ -60,9 +60,12 @@ CAPABILITIES_TIMEOUT_SECONDS = 5
 
 
 def _checked_server_url(raw: str) -> str:
-    """Normalisiert die Adresse; http ausserhalb des lokalen Netzes wird abgelehnt (Zugangsdaten)."""
+    """Normalisiert die Adresse; nur https (oder Loopback). Kopplung und Erkennung tragen Zugangsdaten.
+
+    Auch im Heimnetz kein http: RESQIO lehnt Kopplung, Erkennung und Alarm ueber http ohnehin ab.
+    """
     url = normalize_server_url(raw)
-    if is_insecure_remote_url(url):
+    if not is_secure_transport_url(url):
         raise InvalidSettings("insecure_url")
     return url
 
@@ -116,6 +119,9 @@ async def _post_json(hass: HomeAssistant, url: str, path: str, body: dict[str, A
         ):
             if response.status == 429:
                 raise InvalidSettings("rate_limited")
+            if response.status == 403 and await _is_https_required(response):
+                # RESQIO hat die Verbindung als ungesichert erkannt (z. B. Proxy reicht http weiter).
+                raise InvalidSettings("insecure_url")
             if response.status != 200:
                 raise InvalidSettings("pairing_failed")
             return await _read_json(response)
@@ -125,6 +131,15 @@ async def _post_json(hass: HomeAssistant, url: str, path: str, body: dict[str, A
         raise InvalidSettings("invalid_response") from err
     except (ClientError, TimeoutError, OSError) as err:
         raise InvalidSettings("cannot_connect") from err
+
+
+async def _is_https_required(response: Any) -> bool:
+    """403 von RESQIO mit `error: https_required`. Jeder Lesefehler zaehlt als nein."""
+    try:
+        data = await _read_json(response)
+    except (ValueError, ClientError, TimeoutError, OSError):
+        return False
+    return isinstance(data, dict) and data.get("error") == "https_required"
 
 
 async def _exchange_code(hass: HomeAssistant, url: str, code: str) -> Any:
