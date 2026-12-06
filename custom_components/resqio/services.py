@@ -188,6 +188,8 @@ async def _async_create_alarm(hass: HomeAssistant, call: ServiceCall) -> Service
         raise _auth_failed(hass, entry)
     if status == 403:
         raise _fail(FORBIDDEN_KEYS.get(code or "", "alarm_forbidden"), validation=True)
+    if status == 429 and code == "throttled":
+        raise _fail("alarm_throttled")
     if status == 429:
         raise _fail("alarm_rate_limited")
     if status is not None and status >= 500:

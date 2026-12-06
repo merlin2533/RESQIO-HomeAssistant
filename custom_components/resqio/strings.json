@@ -346,6 +346,9 @@
     "alarm_rate_limited": {
       "message": "Too many attempts. Please try again later."
     },
+    "alarm_throttled": {
+      "message": "RESQIO has reached the maximum number of alarms per hour from Home Assistant for this fire department (loop protection). The limit can be changed in RESQIO under Enterprise, Home Assistant."
+    },
     "alarm_server_error": {
       "message": "The RESQIO server reports an error. Please try again later."
     },

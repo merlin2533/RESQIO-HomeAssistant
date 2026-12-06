@@ -388,6 +388,8 @@ def test_create_alarm_multiple_departments_not_guessed(monkeypatch: pytest.Monke
         (403, {"error": "department_not_allowed"}, "alarm_department_not_allowed"),
         (403, {"error": "disabled"}, "alarm_disabled"),
         (403, {"error": "https_required"}, "alarm_https_required"),
+        (429, {"error": "throttled"}, "alarm_throttled"),
+        (429, {"error": "rate_limited"}, "alarm_rate_limited"),
         (403, b"<html>", "alarm_forbidden"),
         (401, {"error": "unauthorized"}, "alarm_auth_failed"),
         (429, {}, "alarm_rate_limited"),
