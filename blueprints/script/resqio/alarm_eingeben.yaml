@@ -1,0 +1,72 @@
+blueprint:
+  name: RESQIO – Alarm mit Stichwort und Text auslösen
+  description: >-
+    Skript zum Auslösen eines Alarms in RESQIO von Hand: Beim Ausführen fragt Home Assistant
+    nach Stichwort, Meldetext und Einsatzort. Alle drei sind frei wählbar und optional; bleiben
+    sie leer, nimmt RESQIO die für die Wehr hinterlegten Standardwerte. Ausführen über das
+    Skript in Einstellungen, Automationen und Szenen, Skripte, oder über eine Kachel im Dashboard
+    (Kachel mit dem Skript, Aktion „Weitere Infos“ öffnet die Eingabefelder).
+    Voraussetzung in RESQIO: unter Enterprise, Home Assistant beim Zugang „Darf Alarme anlegen“
+    einstellen und für die Wehr „Alarmierung aus Home Assistant“ einschalten. Der Alarm geht nur
+    über eine gesicherte Verbindung (https://) an RESQIO.
+  domain: script
+  input:
+    resqio_eintrag:
+      name: RESQIO-Eintrag
+      description: Nur nötig, wenn mehrere RESQIO-Einträge eingerichtet sind.
+      default: ""
+      selector:
+        config_entry:
+          integration: resqio
+    wehr:
+      name: Wehr-Kürzel
+      description: >-
+        Kürzel der Wehr, für die alarmiert wird (steht in RESQIO unter Enterprise, Home Assistant,
+        „Kürzel in Home Assistant“). Nur nötig, wenn der Zugang mehrere Wehren hat.
+      default: ""
+      selector:
+        text:
+
+fields:
+  stichwort:
+    name: Stichwort
+    description: Frei wählbar, zum Beispiel „B3 Brand Gebäude“. Leer = Standard-Stichwort der Wehr.
+    required: false
+    example: B3 Brand Gebäude
+    selector:
+      text:
+  meldetext:
+    name: Meldetext
+    description: Frei wählbar. Leer = Standardtext der Wehr.
+    required: false
+    selector:
+      text:
+        multiline: true
+  einsatzort:
+    name: Einsatzort
+    description: Ort bzw. Adresse (optional).
+    required: false
+    selector:
+      text:
+
+sequence:
+  - variables:
+      eintrag: !input resqio_eintrag
+      kuerzel: !input wehr
+  - action: resqio.create_alarm
+    data:
+      config_entry_id: "{{ eintrag }}"
+      department: "{{ kuerzel }}"
+      keyword: "{{ stichwort | default('', true) }}"
+      text: "{{ meldetext | default('', true) }}"
+      location: "{{ einsatzort | default('', true) }}"
+    response_variable: ergebnis
+  - action: persistent_notification.create
+    data:
+      title: RESQIO
+      message: >-
+        {% if ergebnis.action == 'created' %}Alarm in RESQIO angelegt.{% else %}Dieser Alarm
+        existiert in RESQIO bereits (keine zweite Auslösung).{% endif %}
+
+mode: single
+max_exceeded: silent

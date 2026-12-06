@@ -139,6 +139,7 @@ Blueprints sind fertige Automationen. Sie werden **nicht automatisch** installie
 | Pegel über Schwelle | [![Importieren](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https://raw.githubusercontent.com/merlin2533/RESQIO-HomeAssistant/main/blueprints/automation/resqio/pegel_schwelle.yaml) |
 | Ansage mit Stichwort | [![Importieren](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https://raw.githubusercontent.com/merlin2533/RESQIO-HomeAssistant/main/blueprints/automation/resqio/ansage_mit_stichwort.yaml) |
 | Alarm auslösen (Alarm in RESQIO anlegen) | [![Importieren](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https://raw.githubusercontent.com/merlin2533/RESQIO-HomeAssistant/main/blueprints/automation/resqio/alarm_ausloesen.yaml) |
+| Alarm von Hand mit freiem Stichwort und Text (Skript) | [![Importieren](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https://raw.githubusercontent.com/merlin2533/RESQIO-HomeAssistant/main/blueprints/script/resqio/alarm_eingeben.yaml) |
 
 Nach dem Import finden Sie sie unter **Einstellungen → Automatisierungen & Szenen → Blueprints**.
 
@@ -165,7 +166,7 @@ Mit dem Dienst `resqio.create_alarm` legt eine Automation in RESQIO einen Einsat
 | `keyword` | Stichwort (höchstens 100 Zeichen). Leer: Standard-Stichwort der Wehr. |
 | `text` | Meldetext (höchstens 1000 Zeichen). Leer: Standardtext der Wehr. |
 | `location` | Einsatzort (höchstens 255 Zeichen). |
-| `request_id` | Schlüssel gegen Doppelauslösung (höchstens 100 Zeichen). Ohne Angabe sendet die Integration die ID des Dienstaufrufs, damit Wiederholungen desselben Aufrufs nicht doppeln. **Muss je Auslösung eindeutig sein:** RESQIO sperrt einen einmal verwendeten Wert ohne Zeitgrenze, ein fester Wert (etwa `test`) verhindert also dauerhaft alle weiteren Alarme. |
+| `request_id` | Schlüssel gegen Doppelauslösung (höchstens 100 Zeichen). Ohne Angabe sendet die Integration die ID des Dienstaufrufs, damit Wiederholungen desselben Aufrufs nicht doppeln. **Muss je Auslösung eindeutig sein:** RESQIO sperrt einen verwendeten Wert bis zum Ende des Tages (UTC); ein fester Wert (etwa `test`) verhindert also für den Rest des Tages alle weiteren Alarme. |
 | `config_entry_id` | Nur nötig, wenn mehrere RESQIO-Einträge eingerichtet sind. |
 
 Der Dienst gibt `mission_id` und `action` zurück (`created` für einen neuen Einsatz, `already_exists`, wenn es ihn für diese `request_id` schon gab). Die `mission_id` kann leer sein, solange die Erstauslösung noch läuft.
@@ -191,6 +192,38 @@ automation:
         data:
           message: "Einsatz {{ ergebnis.mission_id }} ({{ ergebnis.action }})"
 ```
+
+### Stichwort und Text frei eingeben (Skript)
+
+Stichwort, Meldetext und Einsatzort sind frei wählbar; RESQIO schreibt keine Liste vor. Begrenzt sind nur die Länge, die freigegebene Wehr und die Zahl der Alarme je Stunde (in RESQIO je Wehr einstellbar). Wer den Alarm von Hand auslösen und dabei Stichwort und Text eintippen will, nimmt am besten ein **Skript mit Eingabefeldern**:
+
+- Fertig als Blueprint: **Alarm von Hand mit freiem Stichwort und Text** (Tabelle oben). Nach dem Import unter *Einstellungen → Automationen & Szenen → Skripte → Skript erstellen → aus Blueprint* das Wehr-Kürzel eintragen und speichern.
+- Oder von Hand: unter *Skripte → Skript erstellen → ⋮ → In YAML bearbeiten* einfügen:
+
+```yaml
+alias: RESQIO Alarm auslösen
+mode: single
+fields:
+  stichwort:
+    name: Stichwort
+    required: false
+    selector:
+      text:
+  meldetext:
+    name: Meldetext
+    required: false
+    selector:
+      text:
+        multiline: true
+sequence:
+  - action: resqio.create_alarm
+    data:
+      department: hauptwache
+      keyword: "{{ stichwort | default('', true) }}"
+      text: "{{ meldetext | default('', true) }}"
+```
+
+`hauptwache` durch das Kürzel der eigenen Wehr ersetzen (steht in RESQIO unter *Enterprise → Home Assistant*, „Kürzel in Home Assistant“). Beim Ausführen des Skripts (auch über eine Dashboard-Kachel mit „Weitere Infos“) fragt Home Assistant nach Stichwort und Text. Leere Felder ersetzt RESQIO durch die Standardwerte der Wehr.
 
 **Achtung, Schleifengefahr:** Lösen Sie **niemals** auf RESQIO-Entitäten oder -Ereignisse aus (Alarm-Sensor, `event.resqio_*`). Jeder angelegte Alarm würde sonst wieder einen neuen Alarm auslösen. Der Blueprint verwirft Auslöser aus der Integration zwar, verlassen Sie sich bei eigenen Automationen aber nicht darauf.
 
