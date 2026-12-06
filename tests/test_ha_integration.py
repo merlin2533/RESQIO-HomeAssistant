@@ -303,6 +303,7 @@ def _alarm_call(
     departments: list[dict[str, str]] | None = None,
     options: dict[str, Any] | None = None,
     entry_out: list[Any] | None = None,
+    server_url: str = "https://resqio.example.de",
 ) -> tuple[Any, list[dict[str, Any]]]:
     """Ruft den Dienst gegen einen gemockten Server auf; liefert (Ergebnis, gesendete Anfragen)."""
     requests: list[dict[str, Any]] = []
@@ -316,12 +317,10 @@ def _alarm_call(
     monkeypatch.setattr(services, "async_get_clientsession", lambda _hass: SimpleNamespace(post=post))
     entry_data = {
         **_settings().to_entry_data(),
-        "server_url": "https://resqio.example.de",
+        "server_url": server_url,
         "departments": departments or [{"slug": "hauptwache", "name": "Hauptwache"}],
     }
-    settings = build_settings(entry_data, server_url="https://resqio.example.de").restricted_to(
-        (options or {}).get("departments")
-    )
+    settings = build_settings(entry_data, server_url=server_url).restricted_to((options or {}).get("departments"))
     entry = SimpleNamespace(
         entry_id="e1",
         state=services.ConfigEntryState.LOADED,
@@ -388,6 +387,9 @@ def test_create_alarm_multiple_departments_not_guessed(monkeypatch: pytest.Monke
         (403, {"error": "access_not_allowed"}, "alarm_access_not_allowed"),
         (403, {"error": "department_not_allowed"}, "alarm_department_not_allowed"),
         (403, {"error": "disabled"}, "alarm_disabled"),
+        (403, {"error": "https_required"}, "alarm_https_required"),
+        (429, {"error": "throttled"}, "alarm_throttled"),
+        (429, {"error": "rate_limited"}, "alarm_rate_limited"),
         (403, b"<html>", "alarm_forbidden"),
         (401, {"error": "unauthorized"}, "alarm_auth_failed"),
         (429, {}, "alarm_rate_limited"),
@@ -522,3 +524,19 @@ def test_create_alarm_entry_resolution() -> None:
         services._resolve_entry(_entries_hass(loaded("a")), "zzz")
     assert unknown_err.value.translation_key == "alarm_entry_not_found"
     assert services._resolve_entry(_entries_hass(loaded("a")), "").entry_id == "a"
+
+
+@pytest.mark.parametrize("url", ["http://resqio.example.de", "http://192.168.1.5:3000", "http://resqio.local"])
+def test_create_alarm_refuses_unencrypted_url_without_sending(monkeypatch: pytest.MonkeyPatch, url: str) -> None:
+    # Ein Sendeversuch wuerde AssertionError werfen statt der Validierungsmeldung: es geht nichts raus.
+    with pytest.raises(services.ServiceValidationError) as err:
+        _alarm_call(monkeypatch, AssertionError("darf nicht senden"), server_url=url)
+    assert err.value.translation_key == "alarm_https_required"
+
+
+def test_create_alarm_allows_loopback_http(monkeypatch: pytest.MonkeyPatch) -> None:
+    result, requests = _alarm_call(
+        monkeypatch, _FakeResponse(201, {"mission_id": "m", "action": "created"}), server_url="http://127.0.0.1:3000"
+    )
+    assert result == {"mission_id": "m", "action": "created"}
+    assert requests[0]["url"] == "http://127.0.0.1:3000/api/ha-bridge/alarm"

@@ -319,6 +319,9 @@
     "alarm_no_server_url": {
       "message": "No server address is stored for this entry. Please pair again."
     },
+    "alarm_https_required": {
+      "message": "Alarms are sent to RESQIO only over a secure connection (https://). Please store the RESQIO address with https:// (http:// is only allowed for RESQIO on the same machine, localhost)."
+    },
     "alarm_department_required": {
       "message": "The access belongs to several fire departments. Please provide the department code (\"department\")."
     },
@@ -342,6 +345,9 @@
     },
     "alarm_rate_limited": {
       "message": "Too many attempts. Please try again later."
+    },
+    "alarm_throttled": {
+      "message": "RESQIO has reached the maximum number of alarms per hour from Home Assistant for this fire department (loop protection). The limit can be changed in RESQIO under Enterprise, Home Assistant."
     },
     "alarm_server_error": {
       "message": "The RESQIO server reports an error. Please try again later."

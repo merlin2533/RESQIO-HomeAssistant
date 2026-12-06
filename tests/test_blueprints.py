@@ -142,3 +142,30 @@ def test_alarm_blueprint_loop_guard_condition() -> None:
     assert render({"entity_id": "binary_sensor.rauchmelder"}) == "True"
     assert render({"platform": "time"}) == "True"
     assert render({"entity_id": "sensor.resqio_alarm"}) == "False"
+
+
+SCRIPT_DIR = Path(__file__).resolve().parents[1] / "blueprints" / "script" / "resqio"
+
+
+def test_script_blueprint_free_keyword_and_text() -> None:
+    data = _load(SCRIPT_DIR / "alarm_eingeben.yaml")
+    blueprint = data["blueprint"]
+    assert blueprint["domain"] == "script"
+    assert blueprint["name"].startswith("RESQIO")
+    # Stichwort, Text und Ort sind freie, optionale Eingaben beim Ausfuehren, keine feste Auswahl.
+    for name in ("stichwort", "meldetext", "einsatzort"):
+        assert data["fields"][name]["required"] is False
+        assert set(data["fields"][name]["selector"]) == {"text"}
+    used = {node.name for node in _walk(data["sequence"]) if isinstance(node, _Input)}
+    assert used == set(blueprint["input"])
+    call = data["sequence"][1]
+    assert call["action"] == "resqio.create_alarm"
+    assert set(call["data"]) == {"config_entry_id", "department", "keyword", "text", "location"}
+    env = jinja2.Environment()
+    rendered = env.from_string(call["data"]["keyword"]).render(stichwort="F2 Wohnungsbrand")
+    assert rendered == "F2 Wohnungsbrand"
+    assert env.from_string(call["data"]["keyword"]).render() == ""
+    assert env.from_string(call["data"]["keyword"]).render(stichwort=None) == ""
+    for node in _walk(data):
+        if isinstance(node, str) and ("{{" in node or "{%" in node):
+            env.parse(node)

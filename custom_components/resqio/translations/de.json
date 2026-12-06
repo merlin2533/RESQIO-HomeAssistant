@@ -319,6 +319,9 @@
     "alarm_no_server_url": {
       "message": "Für diesen Eintrag ist keine Serveradresse gespeichert. Bitte neu koppeln."
     },
+    "alarm_https_required": {
+      "message": "Alarme gehen nur über eine gesicherte Verbindung (https://) an RESQIO. Bitte die RESQIO-Adresse mit https:// hinterlegen (http:// nur für RESQIO auf demselben Rechner, localhost)."
+    },
     "alarm_department_required": {
       "message": "Der Zugang gehört zu mehreren Wehren. Bitte das Wehr-Kürzel („department“) angeben."
     },
@@ -342,6 +345,9 @@
     },
     "alarm_rate_limited": {
       "message": "Zu viele Versuche. Bitte später erneut versuchen."
+    },
+    "alarm_throttled": {
+      "message": "RESQIO hat für diese Wehr die Höchstzahl an Alarmen pro Stunde aus Home Assistant erreicht (Schleifenbremse). Die Grenze lässt sich in RESQIO unter Enterprise, Home Assistant ändern."
     },
     "alarm_server_error": {
       "message": "Der RESQIO-Server meldet einen Fehler. Bitte später erneut versuchen."
