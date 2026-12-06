@@ -243,3 +243,29 @@ def test_websocket_transport_sets_path() -> None:
 def test_platform_modules_import_and_define_setup(platform: str) -> None:
     module = importlib.import_module(f"custom_components.resqio.{platform}")
     assert callable(module.async_setup_entry)
+
+
+def _options_flow(entry_options: dict[str, Any]) -> Any:
+    entry = SimpleNamespace(
+        data={
+            **_settings().to_entry_data(),
+            "departments": [{"slug": "a", "name": "A"}, {"slug": "b", "name": "B"}, {"slug": "c", "name": "C"}],
+        },
+        options=entry_options,
+    )
+    flow = config_flow.ResqioOptionsFlow()
+    flow.hass = MagicMock()
+    flow.hass.config_entries.async_get_known_entry.return_value = entry
+    flow.handler = "entry-id"
+    return flow
+
+
+def test_options_flow_saves_subset_and_treats_all_or_none_as_no_filter() -> None:
+    flow = _options_flow({})
+    result = asyncio.run(flow.async_step_init({"departments": ["a", "c"]}))
+    assert result["data"] == {"departments": ["a", "c"]}
+    assert asyncio.run(_options_flow({}).async_step_init({"departments": ["a", "b", "c"]}))["data"] == {}
+    assert asyncio.run(_options_flow({}).async_step_init({"departments": []}))["data"] == {}
+    assert asyncio.run(_options_flow({}).async_step_init({"departments": ["x"]}))["data"] == {}
+    form = asyncio.run(_options_flow({"departments": ["b"]}).async_step_init())
+    assert form["type"].value == "form" and form["step_id"] == "init"

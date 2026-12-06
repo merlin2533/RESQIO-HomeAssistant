@@ -8,7 +8,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryError
 from homeassistant.helpers.device_registry import DeviceEntry
 
-from .const import DOMAIN
+from .const import CONF_DEPARTMENTS, DOMAIN
 from .hub import ResqioHub, clear_persistent_session
 from .parsing import ConnectionSettings, InvalidSettings, make_session_client_id
 
@@ -28,7 +28,7 @@ type ResqioConfigEntry = ConfigEntry[ResqioHub]
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry[ResqioHub]) -> bool:
     try:
-        settings = ConnectionSettings.from_entry_data(entry.data)
+        settings = ConnectionSettings.from_entry_data(entry.data).restricted_to(entry.options.get(CONF_DEPARTMENTS))
     except InvalidSettings as err:
         raise ConfigEntryError(f"Gespeicherte Zugangsdaten sind ungueltig ({err.key})") from err
 
@@ -39,6 +39,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry[ResqioHub]) 
 
     hub = ResqioHub(hass, entry.entry_id, settings, on_auth_failed=_start_reauth)
     entry.runtime_data = hub
+    # Aenderung der Wehr-Auswahl (Optionen) laedt den Eintrag neu.
+    entry.async_on_unload(entry.add_update_listener(_async_options_updated))
 
     # Erst die Plattformen registrieren, dann verbinden: retained Nachrichten
     # kommen sofort nach dem Abonnieren und muessen Entitaeten finden.
@@ -53,6 +55,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry[ResqioHub]) 
         await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
         raise ConfigEntryAuthFailed("Der RESQIO-Zugang wurde abgelehnt. Bitte neu koppeln.")
     return True
+
+
+async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry[ResqioHub]) -> None:
+    await hass.config_entries.async_reload(entry.entry_id)
 
 
 async def async_remove_config_entry_device(

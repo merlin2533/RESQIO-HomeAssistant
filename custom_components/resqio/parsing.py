@@ -8,6 +8,7 @@ Eingaben keine Ausnahmen, sondern liefern `None`.
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import ipaddress
 import json
@@ -590,6 +591,17 @@ class ConnectionSettings:
     def topic_filters(self) -> list[str]:
         """Eine Subscription je Wehr. Nie `<root>/#` oder Wildcards ueber Wehrgrenzen."""
         return [f"{self.topic_root}/{dept.slug}/#" for dept in self.departments]
+
+    def restricted_to(self, slugs: Iterable[str] | None) -> ConnectionSettings:
+        """Auf eine Auswahl der freigegebenen Wehren einschraenken (optional; leer oder unbekannt = alle).
+
+        Nie kommt eine Wehr dazu, die der Server nicht freigegeben hat; die Reihenfolge bleibt die des Servers.
+        """
+        wanted = {str(slug) for slug in (slugs or [])}
+        chosen = tuple(dept for dept in self.departments if dept.slug in wanted)
+        if not chosen or len(chosen) == len(self.departments):
+            return self
+        return dataclasses.replace(self, departments=chosen)
 
     def department_name(self, slug: str) -> str:
         for dept in self.departments:

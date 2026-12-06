@@ -11,13 +11,23 @@ from typing import Any
 import voluptuous as vol
 from aiohttp import ClientError
 from homeassistant.components.file_upload import process_uploaded_file
-from homeassistant.config_entries import SOURCE_REAUTH, SOURCE_RECONFIGURE, ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import (
+    SOURCE_REAUTH,
+    SOURCE_RECONFIGURE,
+    ConfigEntry,
+    ConfigFlow,
+    ConfigFlowResult,
+    OptionsFlow,
+)
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv  # noqa: F401 - Selektoren laden
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
     FileSelector,
     FileSelectorConfig,
+    SelectOptionDict,
+    SelectSelector,
+    SelectSelectorConfig,
     TextSelector,
     TextSelectorConfig,
     TextSelectorType,
@@ -26,6 +36,7 @@ from homeassistant.helpers.selector import (
 from .const import (
     CAPABILITIES_PATH,
     CONF_CODE,
+    CONF_DEPARTMENTS,
     CONF_URL,
     DISCOVER_PATH,
     DOMAIN,
@@ -146,6 +157,10 @@ async def _fetch_server_version(hass: HomeAssistant, url: str) -> str | None:
 
 class ResqioConfigFlow(ConfigFlow, domain=DOMAIN):
     VERSION = 1
+
+    @staticmethod
+    def async_get_options_flow(config_entry: ConfigEntry) -> ResqioOptionsFlow:
+        return ResqioOptionsFlow()
 
     def __init__(self) -> None:
         # Der Code ist nur einmal gueltig. Das Ergebnis des Tauschs bleibt deshalb im Flow, damit
@@ -298,3 +313,37 @@ class ResqioConfigFlow(ConfigFlow, domain=DOMAIN):
         updates = {key: value for key, value in data.items() if value is not None or key == "ca_pem"}
         self._abort_if_unique_id_configured(updates=updates)
         return self.async_create_entry(title=title, data=data)
+
+
+class ResqioOptionsFlow(OptionsFlow):
+    """Optional: nur eine Auswahl der freigegebenen Wehren in diesem Home Assistant verwenden (Standard: alle)."""
+
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        entry = self.config_entry
+        try:
+            all_departments = ConnectionSettings.from_entry_data(entry.data).departments
+        except InvalidSettings:
+            return self.async_abort(reason="unknown")
+        if user_input is not None:
+            chosen = [
+                slug for slug in user_input.get(CONF_DEPARTMENTS, []) if slug in {d.slug for d in all_departments}
+            ]
+            # Alle oder keine gewaehlt = kein Filter (nichts speichern), damit neue Wehren automatisch dazukommen.
+            if not chosen or len(chosen) == len(all_departments):
+                return self.async_create_entry(data={})
+            return self.async_create_entry(data={CONF_DEPARTMENTS: chosen})
+        current = [
+            slug for slug in entry.options.get(CONF_DEPARTMENTS, []) if slug in {d.slug for d in all_departments}
+        ]
+        selected = current or [dept.slug for dept in all_departments]
+        schema = vol.Schema(
+            {
+                vol.Optional(CONF_DEPARTMENTS, default=selected): SelectSelector(
+                    SelectSelectorConfig(
+                        options=[SelectOptionDict(value=d.slug, label=d.name) for d in all_departments],
+                        multiple=True,
+                    )
+                )
+            }
+        )
+        return self.async_show_form(step_id="init", data_schema=schema)
