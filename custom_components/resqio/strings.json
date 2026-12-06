@@ -277,5 +277,16 @@
       "title": "RESQIO broker unreachable",
       "description": "Home Assistant has had no connection to the RESQIO broker ({host}) for more than 10 minutes. Alarms are not received in the meantime. Check the network, firewall and the server address. If the MQTT ports are blocked, ask your administrator to offer the broker over WebSockets."
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Fire departments",
+        "description": "Choose which of the released fire departments this Home Assistant should use. Leave all selected (or none) to use all of them.",
+        "data": {
+          "departments": "Fire departments"
+        }
+      }
+    }
   }
 }

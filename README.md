@@ -82,6 +82,8 @@ Der Code funktioniert nur einmal. Wenn etwas schiefgeht, erzeugen Sie in RESQIO 
 
 Haben Sie mehrere Feuerwehren freigegeben, erscheint für jede ein eigenes Gerät.
 
+**Nur bestimmte Feuerwehren verwenden (optional):** Unter *Geräte & Dienste → RESQIO → Konfigurieren* wählen Sie aus den freigegebenen Feuerwehren eine Auswahl. Standard und leere Auswahl bedeuten: alle. Abgewählte Feuerwehren werden nicht mehr abonniert und nicht mehr angelegt; ihre Geräte lassen sich danach löschen. Eine Feuerwehr, die der Server nicht freigegeben hat, kann hier nie dazukommen.
+
 **Neu koppeln:** Hat Ihr Administrator den Zugang gesperrt oder erneuert, meldet Home Assistant das als Reparaturhinweis. Dort geben Sie einen neuen Code ein. Auch nach einer geänderten Freigabe können Sie jederzeit neu koppeln: *Geräte & Dienste → RESQIO → ⋮ → Neu konfigurieren*.
 
 ## Verbindung und Zuverlässigkeit

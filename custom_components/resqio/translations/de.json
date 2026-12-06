@@ -277,5 +277,16 @@
       "title": "RESQIO-Broker nicht erreichbar",
       "description": "Home Assistant hat seit mehr als 10 Minuten keine Verbindung zum RESQIO-Broker ({host}). Solange kommen keine Alarme an. Prüfen Sie Netzwerk, Firewall und die Serveradresse. Sind die MQTT-Ports gesperrt, bitten Sie Ihren Administrator, den Broker über WebSockets anzubieten."
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Feuerwehren",
+        "description": "Wählen Sie, welche der freigegebenen Feuerwehren dieses Home Assistant verwenden soll. Alle (oder keine) gewählt bedeutet: alle verwenden.",
+        "data": {
+          "departments": "Feuerwehren"
+        }
+      }
+    }
   }
 }

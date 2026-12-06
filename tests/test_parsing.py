@@ -781,3 +781,27 @@ def test_blueprints_are_valid_yaml_with_allowed_trigger_keys() -> None:
         for trigger in data["trigger"]:
             if trigger.get("trigger") == "calendar":
                 assert set(trigger) <= allowed_calendar, (path.name, set(trigger) - allowed_calendar)
+
+
+def _settings_with(*slugs: str) -> p.ConnectionSettings:
+    return p.ConnectionSettings(
+        broker_host="mqtt.example.de",
+        broker_port=8883,
+        broker_tls=True,
+        username="ha_test",
+        password="x",
+        topic_root="HomeAssistant",
+        departments=tuple(p.Department(slug=s, name=s.upper()) for s in slugs),
+    )
+
+
+def test_restricted_to_is_optional_and_never_adds_departments() -> None:
+    base = _settings_with("a", "b", "c")
+    assert base.restricted_to(None) is base
+    assert base.restricted_to([]) is base
+    assert base.restricted_to(["x", "y"]) is base  # unbekannt = alle
+    assert base.restricted_to(["a", "b", "c"]) is base
+    only = base.restricted_to(["c", "a"])
+    assert [d.slug for d in only.departments] == ["a", "c"]  # Reihenfolge des Servers
+    assert only.topic_filters() == ["HomeAssistant/a/#", "HomeAssistant/c/#"]
+    assert [d.slug for d in base.restricted_to(["b", "zzz"]).departments] == ["b"]
