@@ -675,7 +675,11 @@ def test_every_translation_key_has_a_name() -> None:
     }
     for name in ("strings.json", "translations/de.json", "translations/en.json"):
         translations = json.loads((base / name).read_text(encoding="utf-8"))
-        names = {key for platform in translations["entity"].values() for key in platform} | set(translations["issues"]) | set(translations.get("exceptions", {}))
+        names = (
+            {key for platform in translations["entity"].values() for key in platform}
+            | set(translations["issues"])
+            | set(translations.get("exceptions", {}))
+        )
         assert used - names == set(), name
 
 
