@@ -781,7 +781,10 @@ def test_blueprints_are_valid_yaml_with_allowed_trigger_keys() -> None:
     assert files
     for path in files:
         data = yaml.load(path.read_text(encoding="utf-8"), Loader=yaml.SafeLoader)
-        assert "blueprint" in data and data.get("trigger"), path.name
+        assert "blueprint" in data, path.name
+        if "trigger: !input" in path.read_text(encoding="utf-8"):
+            continue  # Auslöser kommt vollständig vom Nutzer (Trigger-Selector)
+        assert data.get("trigger"), path.name
         for trigger in data["trigger"]:
             if trigger.get("trigger") == "calendar":
                 assert set(trigger) <= allowed_calendar, (path.name, set(trigger) - allowed_calendar)

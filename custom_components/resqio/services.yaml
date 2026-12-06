@@ -1,0 +1,33 @@
+create_alarm:
+  fields:
+    config_entry_id:
+      required: false
+      selector:
+        config_entry:
+          integration: resqio
+    department:
+      required: false
+      example: hauptwache
+      selector:
+        text:
+    keyword:
+      required: false
+      example: B3 Wohnungsbrand
+      selector:
+        text:
+    text:
+      required: false
+      example: Rauchentwicklung aus dem Dachgeschoss
+      selector:
+        text:
+          multiline: true
+    location:
+      required: false
+      example: Hauptstraße 1, Musterstadt
+      selector:
+        text:
+    request_id:
+      required: false
+      example: "{{ now().strftime('%Y%m%d%H%M') }}-rauchmelder"
+      selector:
+        text:

@@ -32,7 +32,7 @@ Mehr müssen Sie nicht eintragen: Broker, Port, Verschlüsselung und die freigeg
 
 Die Integration zeigt in Home Assistant, was in Ihrer Feuerwehr gerade los ist: **Alarm mit Stichwort und Uhrzeit**, Fahrzeugstatus (auch ohne Alarm), offene Wartungen und Mängel, Veranstaltungen und Übungen als Kalender, Fahrzeugreservierungen, überfällige Fristen und die Kameras des Alarmmonitors. Daraus bauen Sie Automationen, Ansagen und Dashboards.
 
-Die Integration **liest nur**. Sie ändert nichts in RESQIO und löst keine Alarme aus.
+Die Integration **liest** und ändert nichts in RESQIO. Einzige Ausnahme ist der Dienst `resqio.create_alarm`: Er legt auf Ihren Wunsch, und nur wenn Sie ihn in RESQIO ausdrücklich freigeben, einen Einsatz an (siehe [Alarm aus Home Assistant auslösen](#alarm-aus-home-assistant-auslösen)).
 
 ## Anwendungsfälle
 
@@ -138,12 +138,57 @@ Blueprints sind fertige Automationen. Sie werden **nicht automatisch** installie
 | Kritischer Mangel gemeldet | [![Importieren](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https://raw.githubusercontent.com/merlin2533/RESQIO-HomeAssistant/main/blueprints/automation/resqio/mangel_kritisch_benachrichtigung.yaml) |
 | Pegel über Schwelle | [![Importieren](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https://raw.githubusercontent.com/merlin2533/RESQIO-HomeAssistant/main/blueprints/automation/resqio/pegel_schwelle.yaml) |
 | Ansage mit Stichwort | [![Importieren](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https://raw.githubusercontent.com/merlin2533/RESQIO-HomeAssistant/main/blueprints/automation/resqio/ansage_mit_stichwort.yaml) |
+| Alarm auslösen (Alarm in RESQIO anlegen) | [![Importieren](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https://raw.githubusercontent.com/merlin2533/RESQIO-HomeAssistant/main/blueprints/automation/resqio/alarm_ausloesen.yaml) |
 
 Nach dem Import finden Sie sie unter **Einstellungen → Automatisierungen & Szenen → Blueprints**.
 
 **Hinweis zu KNX:** Home Assistant steuert Ihre KNX-Anlage über die KNX-Integration von Home Assistant. Diese müssen Sie dort einrichten. RESQIO spricht nicht selbst mit KNX.
 
 Eine Beispielkarte für Ihr Dashboard liegt in `lovelace/resqio-alarm-card.yaml`.
+
+## Alarm aus Home Assistant auslösen
+
+Mit dem Dienst `resqio.create_alarm` legt eine Automation in RESQIO einen Einsatz (Alarm) an, zum Beispiel wenn ein Rauchmelder im Gerätehaus auslöst oder ein Funktaster gedrückt wird. Den fertigen Ablauf gibt es als Blueprint **Alarm auslösen**.
+
+**Voraussetzungen in RESQIO** (beides muss eingestellt sein, sonst lehnt RESQIO den Alarm ab):
+
+1. Unter **Enterprise → Home Assistant** beim Zugang **„Darf Alarme anlegen“** einstellen.
+2. Für die Wehr **„Alarmierung aus Home Assistant“** einschalten. Dort legen Sie auch das Standard-Stichwort und den Standardtext fest.
+
+**Felder** (alle optional):
+
+| Feld | Bedeutung |
+|---|---|
+| `department` | Wehr-Kürzel. Nur nötig, wenn der Zugang mehrere Wehren hat; bei genau einer Wehr wird sie automatisch verwendet. |
+| `keyword` | Stichwort (höchstens 100 Zeichen). Leer: Standard-Stichwort der Wehr. |
+| `text` | Meldetext (höchstens 1000 Zeichen). Leer: Standardtext der Wehr. |
+| `location` | Einsatzort (höchstens 255 Zeichen). |
+| `request_id` | Schlüssel gegen Doppelauslösung (höchstens 100 Zeichen). Derselbe Wert legt keinen zweiten Einsatz an. |
+| `config_entry_id` | Nur nötig, wenn mehrere RESQIO-Einträge eingerichtet sind. |
+
+Der Dienst gibt `mission_id` und `action` zurück (`created` für einen neuen Einsatz, `already_exists`, wenn es ihn für diese `request_id` schon gab).
+
+```yaml
+automation:
+  - alias: Rauchmelder im Gerätehaus alarmiert RESQIO
+    triggers:
+      - trigger: state
+        entity_id: binary_sensor.rauchmelder_geraetehaus
+        to: "on"
+    actions:
+      - action: resqio.create_alarm
+        data:
+          keyword: Brandmeldeanlage
+          text: Rauchmelder im Gerätehaus hat ausgelöst
+          location: Hauptstraße 1, Musterstadt
+          request_id: "rauchmelder-{{ now().strftime('%Y%m%d%H%M') }}"
+        response_variable: ergebnis
+      - action: persistent_notification.create
+        data:
+          message: "Einsatz {{ ergebnis.mission_id }} ({{ ergebnis.action }})"
+```
+
+**Achtung:** Dieser Dienst löst einen echten Einsatz aus. Testen Sie ihn zuerst mit einem Test-Stichwort und prüfen Sie Auslöser und Bedingungen sorgfältig.
 
 ## Datenschutz
 

@@ -34,6 +34,10 @@ CONF_DEPARTMENTS = "departments"
 PAIRING_EXCHANGE_PATH = "/api/ha-bridge/pairing/exchange"
 DISCOVER_PATH = "/api/ha-bridge/discover"
 CAPABILITIES_PATH = "/api/system/capabilities"
+ALARM_PATH = "/api/ha-bridge/alarm"
+
+# Dienst: Alarm aus einer Automation in RESQIO anlegen
+SERVICE_CREATE_ALARM = "create_alarm"
 
 # Dispatcher-Signale je Config-Entry
 SIGNAL_NEW_TOPIC_PREFIX = f"{DOMAIN}_new_topic_"

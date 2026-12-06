@@ -306,6 +306,86 @@
     },
     "auth_failed": {
       "message": "Der RESQIO-Zugang wurde abgelehnt. Bitte neu koppeln."
+    },
+    "alarm_no_entry": {
+      "message": "Kein geladener RESQIO-Eintrag gefunden. Bitte die Integration einrichten."
+    },
+    "alarm_entry_not_found": {
+      "message": "Der angegebene RESQIO-Eintrag ist unbekannt oder nicht geladen."
+    },
+    "alarm_multiple_entries": {
+      "message": "Es gibt mehrere RESQIO-Einträge. Bitte „config_entry_id“ angeben."
+    },
+    "alarm_no_server_url": {
+      "message": "Für diesen Eintrag ist keine Serveradresse gespeichert. Bitte neu koppeln."
+    },
+    "alarm_department_required": {
+      "message": "Der Zugang gehört zu mehreren Wehren. Bitte das Wehr-Kürzel („department“) angeben."
+    },
+    "alarm_access_not_allowed": {
+      "message": "Dieser Zugang darf keine Alarme anlegen. In RESQIO unter Enterprise, Home Assistant „Darf Alarme anlegen“ einstellen."
+    },
+    "alarm_department_not_allowed": {
+      "message": "Dieser Zugang ist für die angegebene Wehr nicht freigegeben."
+    },
+    "alarm_department_disabled": {
+      "message": "Für diese Wehr ist „Alarmierung aus Home Assistant“ in RESQIO nicht eingeschaltet."
+    },
+    "alarm_disabled": {
+      "message": "Die Alarmierung aus Home Assistant ist in RESQIO nicht eingeschaltet."
+    },
+    "alarm_forbidden": {
+      "message": "RESQIO hat die Alarmauslösung abgelehnt."
+    },
+    "alarm_auth_failed": {
+      "message": "RESQIO hat die Zugangsdaten abgelehnt. Bitte die Integration neu koppeln."
+    },
+    "alarm_rate_limited": {
+      "message": "Zu viele Versuche. Bitte später erneut versuchen."
+    },
+    "alarm_server_error": {
+      "message": "Der RESQIO-Server meldet einen Fehler. Bitte später erneut versuchen."
+    },
+    "alarm_cannot_connect": {
+      "message": "Der RESQIO-Server ist nicht erreichbar."
+    },
+    "alarm_invalid_response": {
+      "message": "Ungültige Antwort des RESQIO-Servers."
+    },
+    "alarm_failed": {
+      "message": "RESQIO hat den Alarm nicht angenommen (Status {status})."
+    }
+  },
+  "services": {
+    "create_alarm": {
+      "name": "Alarm in RESQIO anlegen",
+      "description": "Legt in RESQIO einen Einsatz (Alarm) an. Fehlen Stichwort und Text, nimmt RESQIO die für die Wehr hinterlegten Standardwerte. Gibt die Einsatz-ID zurück.",
+      "fields": {
+        "config_entry_id": {
+          "name": "RESQIO-Eintrag",
+          "description": "Nur nötig, wenn mehrere RESQIO-Einträge eingerichtet sind."
+        },
+        "department": {
+          "name": "Wehr-Kürzel",
+          "description": "Kürzel der Wehr. Nur nötig, wenn der Zugang mehrere Wehren hat."
+        },
+        "keyword": {
+          "name": "Stichwort",
+          "description": "Einsatzstichwort (höchstens 100 Zeichen). Leer: Standard-Stichwort der Wehr."
+        },
+        "text": {
+          "name": "Meldetext",
+          "description": "Freitext zum Einsatz (höchstens 1000 Zeichen). Leer: Standardtext der Wehr."
+        },
+        "location": {
+          "name": "Einsatzort",
+          "description": "Ort bzw. Adresse (höchstens 255 Zeichen)."
+        },
+        "request_id": {
+          "name": "Anfrage-ID",
+          "description": "Schlüssel gegen Doppelauslösung (höchstens 100 Zeichen). Derselbe Wert legt keinen zweiten Einsatz an."
+        }
+      }
     }
   }
 }

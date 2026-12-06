@@ -121,3 +121,12 @@ def test_alarm_notification_blueprint_triggers_on_event_entity() -> None:
     assert data["trigger"][0]["trigger"] == "state"
     defaults = data["blueprint"]["input"]["ereignisarten"]["default"]
     assert defaults == ["neu"]
+
+
+def test_alarm_blueprint_calls_create_alarm_service() -> None:
+    data = _load(BLUEPRINT_DIR / "alarm_ausloesen.yaml")
+    assert data["blueprint"]["input"]["ausloeser"]["selector"] == {"trigger": None}
+    assert data["trigger"].name == "ausloeser"
+    (action,) = data["action"]
+    assert action["action"] == "resqio.create_alarm"
+    assert set(action["data"]) == {"config_entry_id", "department", "keyword", "text"}
