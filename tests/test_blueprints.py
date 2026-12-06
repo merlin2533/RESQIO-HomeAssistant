@@ -127,6 +127,18 @@ def test_alarm_blueprint_calls_create_alarm_service() -> None:
     data = _load(BLUEPRINT_DIR / "alarm_ausloesen.yaml")
     assert data["blueprint"]["input"]["ausloeser"]["selector"] == {"trigger": None}
     assert data["trigger"].name == "ausloeser"
-    (action,) = data["action"]
+    action = data["action"][0]
     assert action["action"] == "resqio.create_alarm"
-    assert set(action["data"]) == {"config_entry_id", "department", "keyword", "text"}
+    assert set(action["data"]) == {"config_entry_id", "department", "keyword", "text", "location", "request_id"}
+    assert data["action"][1]["delay"]["minutes"].name == "sperrzeit"
+    assert data["mode"] == "single"
+
+
+def test_alarm_blueprint_loop_guard_condition() -> None:
+    data = _load(BLUEPRINT_DIR / "alarm_ausloesen.yaml")
+    template = jinja2.Environment().from_string(data["condition"][0]["value_template"])
+    own = lambda _domain: ["sensor.resqio_alarm"]  # noqa: E731
+    render = lambda trigger: template.render(trigger=trigger, integration_entities=own).strip()  # noqa: E731
+    assert render({"entity_id": "binary_sensor.rauchmelder"}) == "True"
+    assert render({"platform": "time"}) == "True"
+    assert render({"entity_id": "sensor.resqio_alarm"}) == "False"

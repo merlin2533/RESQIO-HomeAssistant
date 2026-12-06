@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import asyncio
+from functools import partial
 from typing import Any
 
 import voluptuous as vol
-from aiohttp import BasicAuth, ClientError
+from aiohttp import BasicAuth, ClientConnectorError, ClientError
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant, ServiceCall, ServiceResponse, SupportsResponse
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
@@ -40,6 +41,8 @@ FORBIDDEN_KEYS = {
     "disabled": "alarm_disabled",
 }
 
+OK_STATUSES = (200, 201)
+
 SERVICE_SCHEMA = vol.Schema(
     {
         vol.Optional(ATTR_ENTRY): cv.string,
@@ -53,7 +56,7 @@ def async_setup_services(hass: HomeAssistant) -> None:
     hass.services.async_register(
         DOMAIN,
         SERVICE_CREATE_ALARM,
-        _async_create_alarm,
+        partial(_async_create_alarm, hass),
         schema=SERVICE_SCHEMA,
         supports_response=SupportsResponse.OPTIONAL,
     )
@@ -101,15 +104,48 @@ async def _error_code(response: Any) -> str | None:
     return None
 
 
-async def _async_create_alarm(call: ServiceCall) -> ServiceResponse:
-    hass = call.hass
+def _fail(key: str, *, validation: bool = False, **placeholders: str) -> HomeAssistantError:
+    cls = ServiceValidationError if validation else HomeAssistantError
+    return cls(translation_domain=DOMAIN, translation_key=key, translation_placeholders=placeholders or None)
+
+
+def _auth_failed(hass: HomeAssistant, entry: Any) -> HomeAssistantError:
+    """Zugangsdaten abgelehnt (oder nicht uebertragbar): Neukopplung anstossen."""
+    entry.async_start_reauth(hass)
+    return _fail("alarm_auth_failed")
+
+
+def _result(payload: Any) -> dict[str, Any]:
+    """Erfolgsantwort pruefen. mission_id darf null sein (Erstausloesung laeuft noch), action nicht."""
+    if not isinstance(payload, dict) or not isinstance(payload.get("action"), str):
+        raise _fail("alarm_invalid_response")
+    mission_id = payload.get("mission_id")
+    if mission_id is not None and not isinstance(mission_id, str):
+        raise _fail("alarm_invalid_response")
+    return {"mission_id": mission_id, "action": payload["action"]}
+
+
+async def _async_create_alarm(hass: HomeAssistant, call: ServiceCall) -> ServiceResponse:
     entry = _resolve_entry(hass, call.data.get(ATTR_ENTRY))
     settings = entry.runtime_data.settings
     if not settings.server_url:
-        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="alarm_no_server_url")
+        raise _fail("alarm_no_server_url", validation=True)
     body = _build_body(call.data, settings.departments)
+    # Explizit gewaehlte Wehr, die in den Optionen des Eintrags abgewaehlt ist: nicht senden.
+    if ATTR_DEPARTMENT in body and body[ATTR_DEPARTMENT] not in {dept.slug for dept in settings.departments}:
+        raise _fail("alarm_department_not_allowed", validation=True)
+    # Ohne eigene request_id die Kontext-ID des Aufrufs: Wiederholungen desselben Aufrufs doppeln nicht.
+    body.setdefault(ATTR_REQUEST_ID, call.context.id)
+
+    try:
+        auth = BasicAuth(settings.username, settings.password)
+    except UnicodeEncodeError as err:  # Passwort nicht latin-1: so nicht uebertragbar
+        raise _auth_failed(hass, entry) from err
 
     session = async_get_clientsession(hass)
+    status: int | None = None
+    payload: Any = None
+    code: str | None = None
     try:
         async with (
             asyncio.timeout(HTTP_TIMEOUT_SECONDS),
@@ -117,44 +153,37 @@ async def _async_create_alarm(call: ServiceCall) -> ServiceResponse:
                 f"{settings.server_url}{ALARM_PATH}",
                 json=body,
                 headers={"Accept": "application/json"},
-                auth=BasicAuth(settings.username, settings.password),
+                auth=auth,
                 allow_redirects=False,
             ) as response,
         ):
             status = response.status
-            if status in (200, 201):
+            if status in OK_STATUSES:
                 try:
                     payload = await _read_json(response)
                 except ValueError as err:
-                    raise HomeAssistantError(
-                        translation_domain=DOMAIN, translation_key="alarm_invalid_response"
-                    ) from err
+                    raise _fail("alarm_invalid_response") from err
             else:
-                payload = None
                 code = await _error_code(response)
     except HomeAssistantError:
         raise
+    except ClientConnectorError as err:
+        raise _fail("alarm_cannot_connect") from err
     except (ClientError, TimeoutError, OSError) as err:
-        raise HomeAssistantError(translation_domain=DOMAIN, translation_key="alarm_cannot_connect") from err
+        # Eine Ablehnung steht mit dem Status schon fest; sonst ist offen, ob der Einsatz angelegt wurde.
+        if status is None or status in OK_STATUSES:
+            raise _fail("alarm_result_unknown") from err
 
-    if payload is not None:
-        if not isinstance(payload, dict) or not isinstance(payload.get("mission_id"), str):
-            raise HomeAssistantError(translation_domain=DOMAIN, translation_key="alarm_invalid_response")
-        action = payload.get("action") if isinstance(payload.get("action"), str) else "created"
-        return {"mission_id": payload["mission_id"], "action": action}
-
+    if status in OK_STATUSES:
+        return _result(payload)
     if status == 400 and code == "department_required":
-        raise ServiceValidationError(translation_domain=DOMAIN, translation_key="alarm_department_required")
+        raise _fail("alarm_department_required", validation=True)
     if status == 401:
-        raise HomeAssistantError(translation_domain=DOMAIN, translation_key="alarm_auth_failed")
+        raise _auth_failed(hass, entry)
     if status == 403:
-        raise ServiceValidationError(
-            translation_domain=DOMAIN, translation_key=FORBIDDEN_KEYS.get(code or "", "alarm_forbidden")
-        )
+        raise _fail(FORBIDDEN_KEYS.get(code or "", "alarm_forbidden"), validation=True)
     if status == 429:
-        raise HomeAssistantError(translation_domain=DOMAIN, translation_key="alarm_rate_limited")
-    if status >= 500:
-        raise HomeAssistantError(translation_domain=DOMAIN, translation_key="alarm_server_error")
-    raise HomeAssistantError(
-        translation_domain=DOMAIN, translation_key="alarm_failed", translation_placeholders={"status": str(status)}
-    )
+        raise _fail("alarm_rate_limited")
+    if status is not None and status >= 500:
+        raise _fail("alarm_server_error")
+    raise _fail("alarm_failed", status=str(status))

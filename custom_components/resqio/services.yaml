@@ -26,6 +26,7 @@ create_alarm:
       example: Hauptstraße 1, Musterstadt
       selector:
         text:
+    # Ohne Angabe wird die ID des Dienstaufrufs als request_id gesendet.
     request_id:
       required: false
       example: "{{ now().strftime('%Y%m%d%H%M') }}-rauchmelder"

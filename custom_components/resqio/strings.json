@@ -354,6 +354,9 @@
     },
     "alarm_failed": {
       "message": "RESQIO did not accept the alarm (status {status})."
+    },
+    "alarm_result_unknown": {
+      "message": "Result unknown: RESQIO's answer was missing or cut off. The mission may have been created. Please check in RESQIO."
     }
   },
   "services": {
@@ -383,7 +386,7 @@
         },
         "request_id": {
           "name": "Request ID",
-          "description": "Key against double triggering (at most 100 characters). The same value does not create a second mission."
+          "description": "Key against double triggering (at most 100 characters). The same value never creates a second mission, so it must be unique per trigger; a fixed value blocks all further alarms. Without a value, the ID of this service call is used."
         }
       }
     }

@@ -159,14 +159,16 @@ Mit dem Dienst `resqio.create_alarm` legt eine Automation in RESQIO einen Einsat
 
 | Feld | Bedeutung |
 |---|---|
-| `department` | Wehr-Kürzel. Nur nötig, wenn der Zugang mehrere Wehren hat; bei genau einer Wehr wird sie automatisch verwendet. |
+| `department` | Wehr-Kürzel. Nur nötig, wenn der Zugang mehrere Wehren hat; bei genau einer Wehr wird sie automatisch verwendet. Das gilt auch, wenn Sie in den Optionen der Integration die Wehren auf genau eine eingeschränkt haben. Eine dort abgewählte Wehr lehnt der Dienst ab. |
 | `keyword` | Stichwort (höchstens 100 Zeichen). Leer: Standard-Stichwort der Wehr. |
 | `text` | Meldetext (höchstens 1000 Zeichen). Leer: Standardtext der Wehr. |
 | `location` | Einsatzort (höchstens 255 Zeichen). |
-| `request_id` | Schlüssel gegen Doppelauslösung (höchstens 100 Zeichen). Derselbe Wert legt keinen zweiten Einsatz an. |
+| `request_id` | Schlüssel gegen Doppelauslösung (höchstens 100 Zeichen). Ohne Angabe sendet die Integration die ID des Dienstaufrufs, damit Wiederholungen desselben Aufrufs nicht doppeln. **Muss je Auslösung eindeutig sein:** RESQIO sperrt einen einmal verwendeten Wert ohne Zeitgrenze, ein fester Wert (etwa `test`) verhindert also dauerhaft alle weiteren Alarme. |
 | `config_entry_id` | Nur nötig, wenn mehrere RESQIO-Einträge eingerichtet sind. |
 
-Der Dienst gibt `mission_id` und `action` zurück (`created` für einen neuen Einsatz, `already_exists`, wenn es ihn für diese `request_id` schon gab).
+Der Dienst gibt `mission_id` und `action` zurück (`created` für einen neuen Einsatz, `already_exists`, wenn es ihn für diese `request_id` schon gab). Die `mission_id` kann leer sein, solange die Erstauslösung noch läuft.
+
+Bleibt die Antwort von RESQIO nach dem Absenden aus (Zeitüberschreitung, Abbruch), meldet der Dienst „Ergebnis unbekannt“: Der Einsatz wurde möglicherweise angelegt, bitte in RESQIO prüfen. „Server nicht erreichbar“ erscheint nur, wenn gar keine Verbindung zustande kam. Lehnt RESQIO die Zugangsdaten ab, startet die Integration die Neukopplung.
 
 ```yaml
 automation:
@@ -181,12 +183,16 @@ automation:
           keyword: Brandmeldeanlage
           text: Rauchmelder im Gerätehaus hat ausgelöst
           location: Hauptstraße 1, Musterstadt
-          request_id: "rauchmelder-{{ now().strftime('%Y%m%d%H%M') }}"
+          request_id: "rauchmelder-{{ now().strftime('%Y%m%d%H%M%S') }}"
         response_variable: ergebnis
       - action: persistent_notification.create
         data:
           message: "Einsatz {{ ergebnis.mission_id }} ({{ ergebnis.action }})"
 ```
+
+**Achtung, Schleifengefahr:** Lösen Sie **niemals** auf RESQIO-Entitäten oder -Ereignisse aus (Alarm-Sensor, `event.resqio_*`). Jeder angelegte Alarm würde sonst wieder einen neuen Alarm auslösen. Der Blueprint verwirft Auslöser aus der Integration zwar, verlassen Sie sich bei eigenen Automationen aber nicht darauf.
+
+Der Blueprint **Alarm auslösen** bildet je Auslösung eine eindeutige `request_id` und sperrt sich nach dem Alarm für die einstellbare **Sperrzeit** (Standard 5 Minuten, `mode: single` mit anschließender Pause): weitere Auslöser in dieser Zeit werden ignoriert. Das schützt zuverlässiger vor Mehrfachalarmen als ein fester Zeitraster-Schlüssel, der an den Rasterkanten doppeln könnte.
 
 **Achtung:** Dieser Dienst löst einen echten Einsatz aus. Testen Sie ihn zuerst mit einem Test-Stichwort und prüfen Sie Auslöser und Bedingungen sorgfältig.
 

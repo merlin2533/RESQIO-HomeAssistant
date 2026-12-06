@@ -354,6 +354,9 @@
     },
     "alarm_failed": {
       "message": "RESQIO hat den Alarm nicht angenommen (Status {status})."
+    },
+    "alarm_result_unknown": {
+      "message": "Ergebnis unbekannt: Die Antwort von RESQIO blieb aus oder brach ab. Der Einsatz wurde möglicherweise angelegt. Bitte in RESQIO prüfen."
     }
   },
   "services": {
@@ -383,7 +386,7 @@
         },
         "request_id": {
           "name": "Anfrage-ID",
-          "description": "Schlüssel gegen Doppelauslösung (höchstens 100 Zeichen). Derselbe Wert legt keinen zweiten Einsatz an."
+          "description": "Schlüssel gegen Doppelauslösung (höchstens 100 Zeichen). Derselbe Wert legt nie einen zweiten Einsatz an und muss daher je Auslösung eindeutig sein; ein fester Wert sperrt alle weiteren Alarme. Ohne Angabe wird die ID des Dienstaufrufs verwendet."
         }
       }
     }
