@@ -1,0 +1,93 @@
+blueprint:
+  name: RESQIO – Alarm auslösen
+  description: >-
+    Legt in RESQIO einen Einsatz (Alarm) an, sobald der gewählte Auslöser eintritt, zum
+    Beispiel ein Rauchmelder, ein Funktaster oder ein Zeitplan. Voraussetzung in RESQIO:
+    unter Enterprise, Home Assistant beim Zugang „Darf Alarme anlegen“ einstellen und für die
+    Wehr „Alarmierung aus Home Assistant“ einschalten. Bleiben Stichwort und Text leer,
+    nimmt RESQIO die für die Wehr hinterlegten Standardwerte.
+    ACHTUNG, Schleifengefahr: Lösen Sie NIEMALS auf RESQIO-Entitäten oder -Ereignisse aus
+    (Alarm-Sensor, event.resqio_*). Jeder angelegte Alarm würde sonst wieder einen neuen
+    Alarm auslösen. Auslöser aus der Integration „resqio“ verwirft dieser Blueprint zwar,
+    verlassen Sie sich aber nicht darauf. Nach einer Auslösung ist der Blueprint für die
+    eingestellte Sperrzeit gesperrt, weitere Auslöser in dieser Zeit werden ignoriert.
+  domain: automation
+  input:
+    ausloeser:
+      name: Auslöser
+      description: >-
+        Was den Alarm auslöst, zum Beispiel „Zustand“ eines Rauchmelders. Keine
+        RESQIO-Entitäten und -Ereignisse wählen (Schleifengefahr).
+      selector:
+        trigger:
+    resqio_eintrag:
+      name: RESQIO-Eintrag
+      description: Nur nötig, wenn mehrere RESQIO-Einträge eingerichtet sind.
+      default: ""
+      selector:
+        config_entry:
+          integration: resqio
+    wehr:
+      name: Wehr-Kürzel
+      description: Nur nötig, wenn der Zugang mehrere Wehren hat.
+      default: ""
+      selector:
+        text:
+    stichwort:
+      name: Stichwort
+      description: Einsatzstichwort. Leer = Standard-Stichwort der Wehr.
+      default: ""
+      selector:
+        text:
+    text:
+      name: Meldetext
+      description: Freitext zum Einsatz. Leer = Standardtext der Wehr.
+      default: ""
+      selector:
+        text:
+          multiline: true
+    einsatzort:
+      name: Einsatzort
+      description: Ort bzw. Adresse (optional).
+      default: ""
+      selector:
+        text:
+    sperrzeit:
+      name: Sperrzeit in Minuten
+      description: >-
+        Nach einer Auslösung werden weitere Auslöser so lange ignoriert. Schützt vor
+        mehrfachen Alarmen, etwa wenn ein Melder flattert.
+      default: 5
+      selector:
+        number:
+          min: 1
+          max: 1440
+          step: 1
+          unit_of_measurement: min
+          mode: box
+
+trigger: !input ausloeser
+
+condition:
+  # Schleifenschutz: Auslöser aus der RESQIO-Integration selbst verwerfen.
+  - condition: template
+    value_template: >-
+      {{ trigger.entity_id is not defined
+         or trigger.entity_id not in integration_entities('resqio') }}
+
+action:
+  - action: resqio.create_alarm
+    data:
+      config_entry_id: !input resqio_eintrag
+      department: !input wehr
+      keyword: !input stichwort
+      text: !input text
+      location: !input einsatzort
+      # Je Auslösung eindeutig: der Server sperrt eine verwendete request_id dauerhaft.
+      request_id: "{{ this.entity_id }}-{{ now().strftime('%Y%m%d%H%M%S') }}"
+  # Sperrzeit: die Automation läuft weiter (mode: single), weitere Auslöser werden verworfen.
+  - delay:
+      minutes: !input sperrzeit
+
+mode: single
+max_exceeded: silent

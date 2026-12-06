@@ -4,17 +4,19 @@ from __future__ import annotations
 
 import asyncio
 import importlib
+import json
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import MagicMock
 
+import aiohttp
 import pytest
 
 pytest.importorskip("homeassistant")
 pytest.importorskip("paho.mqtt.client")
 
-from custom_components.resqio import config_flow
+from custom_components.resqio import config_flow, services
 from custom_components.resqio import hub as hub_module
 from custom_components.resqio.calendar import ResqioCalendar
 from custom_components.resqio.parsing import (
@@ -269,3 +271,254 @@ def test_options_flow_saves_subset_and_treats_all_or_none_as_no_filter() -> None
     assert asyncio.run(_options_flow({}).async_step_init({"departments": ["x"]}))["data"] == {}
     form = asyncio.run(_options_flow({"departments": ["b"]}).async_step_init())
     assert form["type"].value == "form" and form["step_id"] == "init"
+
+
+# --------------------------------------------------------------------------- Dienst create_alarm
+
+
+class _FakeResponse:
+    def __init__(self, status: int, payload: Any) -> None:
+        self.status = status
+        raw = payload if isinstance(payload, bytes) else json.dumps(payload).encode()
+        self.content_length = len(raw)
+        self.content = self
+        self._raw = raw
+
+    async def iter_chunked(self, size: int) -> Any:
+        for i in range(0, len(self._raw), size):
+            yield self._raw[i : i + size]
+
+    async def __aenter__(self) -> _FakeResponse:
+        return self
+
+    async def __aexit__(self, *_exc: Any) -> None:
+        return None
+
+
+def _alarm_call(
+    monkeypatch: pytest.MonkeyPatch,
+    response: Any,
+    data: dict[str, Any] | None = None,
+    *,
+    departments: list[dict[str, str]] | None = None,
+    options: dict[str, Any] | None = None,
+    entry_out: list[Any] | None = None,
+) -> tuple[Any, list[dict[str, Any]]]:
+    """Ruft den Dienst gegen einen gemockten Server auf; liefert (Ergebnis, gesendete Anfragen)."""
+    requests: list[dict[str, Any]] = []
+
+    def post(url: str, **kwargs: Any) -> Any:
+        requests.append({"url": url, **kwargs})
+        if isinstance(response, BaseException):
+            raise response
+        return response
+
+    monkeypatch.setattr(services, "async_get_clientsession", lambda _hass: SimpleNamespace(post=post))
+    entry_data = {
+        **_settings().to_entry_data(),
+        "server_url": "https://resqio.example.de",
+        "departments": departments or [{"slug": "hauptwache", "name": "Hauptwache"}],
+    }
+    settings = build_settings(entry_data, server_url="https://resqio.example.de").restricted_to(
+        (options or {}).get("departments")
+    )
+    entry = SimpleNamespace(
+        entry_id="e1",
+        state=services.ConfigEntryState.LOADED,
+        runtime_data=SimpleNamespace(settings=settings),
+        async_start_reauth=MagicMock(),
+    )
+    if entry_out is not None:
+        entry_out.append(entry)
+    hass = MagicMock()
+    hass.config_entries.async_entries.return_value = [entry]
+    call = SimpleNamespace(data=services.SERVICE_SCHEMA(data or {}), context=SimpleNamespace(id="ctx-1"))
+    return asyncio.run(services._async_create_alarm(hass, call)), requests
+
+
+def _alarm_error(
+    monkeypatch: pytest.MonkeyPatch, response: Any, data: dict[str, Any] | None = None, **kwargs: Any
+) -> Any:
+    with pytest.raises(services.HomeAssistantError) as err:
+        _alarm_call(monkeypatch, response, data, **kwargs)
+    return err.value
+
+
+def test_create_alarm_success_sends_basic_auth_and_single_department(monkeypatch: pytest.MonkeyPatch) -> None:
+    result, requests = _alarm_call(
+        monkeypatch,
+        _FakeResponse(201, {"success": True, "mission_id": "m-1", "action": "created"}),
+        {"keyword": " B3 ", "text": "", "request_id": "abc"},
+    )
+    assert result == {"mission_id": "m-1", "action": "created"}
+    (request,) = requests
+    assert request["url"] == "https://resqio.example.de/api/ha-bridge/alarm"
+    assert request["json"] == {"keyword": "B3", "request_id": "abc", "department": "hauptwache"}
+    assert request["auth"].login == "ha_test" and request["auth"].password == "geheim"
+    assert request["allow_redirects"] is False
+
+
+def test_create_alarm_duplicate_returns_already_exists(monkeypatch: pytest.MonkeyPatch) -> None:
+    result, _ = _alarm_call(
+        monkeypatch, _FakeResponse(200, {"success": True, "mission_id": "m-1", "action": "already_exists"})
+    )
+    assert result == {"mission_id": "m-1", "action": "already_exists"}
+
+
+def test_create_alarm_multiple_departments_not_guessed(monkeypatch: pytest.MonkeyPatch) -> None:
+    departments = [{"slug": "a", "name": "A"}, {"slug": "b", "name": "B"}]
+    _, requests = _alarm_call(
+        monkeypatch,
+        _FakeResponse(201, {"mission_id": "m", "action": "created"}),
+        {"department": "b"},
+        departments=departments,
+    )
+    assert requests[0]["json"] == {"department": "b", "request_id": "ctx-1"}
+    _, requests = _alarm_call(
+        monkeypatch, _FakeResponse(201, {"mission_id": "m", "action": "created"}), departments=departments
+    )
+    assert requests[0]["json"] == {"request_id": "ctx-1"}
+
+
+@pytest.mark.parametrize(
+    ("status", "payload", "key"),
+    [
+        (400, {"error": "department_required"}, "alarm_department_required"),
+        (403, {"error": "department_disabled"}, "alarm_department_disabled"),
+        (403, {"error": "access_not_allowed"}, "alarm_access_not_allowed"),
+        (403, {"error": "department_not_allowed"}, "alarm_department_not_allowed"),
+        (403, {"error": "disabled"}, "alarm_disabled"),
+        (403, b"<html>", "alarm_forbidden"),
+        (401, {"error": "unauthorized"}, "alarm_auth_failed"),
+        (429, {}, "alarm_rate_limited"),
+        (502, b"bad gateway", "alarm_server_error"),
+        (404, {}, "alarm_failed"),
+        (201, {"success": True, "mission_id": "m"}, "alarm_invalid_response"),
+        (200, {"mission_id": 5, "action": "created"}, "alarm_invalid_response"),
+        (200, b"nope", "alarm_invalid_response"),
+    ],
+)
+def test_create_alarm_maps_server_errors(monkeypatch: pytest.MonkeyPatch, status: int, payload: Any, key: str) -> None:
+    error = _alarm_error(monkeypatch, _FakeResponse(status, payload))
+    assert error.translation_key == key and error.translation_domain == "resqio"
+
+
+def test_create_alarm_validation_errors_are_service_validation_errors(monkeypatch: pytest.MonkeyPatch) -> None:
+    assert isinstance(
+        _alarm_error(monkeypatch, _FakeResponse(403, {"error": "department_disabled"})), services.ServiceValidationError
+    )
+    assert not isinstance(_alarm_error(monkeypatch, _FakeResponse(401, {})), services.ServiceValidationError)
+
+
+def test_create_alarm_connection_not_established(monkeypatch: pytest.MonkeyPatch) -> None:
+    refused = services.ClientConnectorError(MagicMock(), OSError("refused"))
+    assert _alarm_error(monkeypatch, refused).translation_key == "alarm_cannot_connect"
+
+
+@pytest.mark.parametrize("failure", [TimeoutError(), services.ClientError("abgebrochen"), OSError("reset")])
+def test_create_alarm_failure_after_sending_is_result_unknown(
+    monkeypatch: pytest.MonkeyPatch, failure: BaseException
+) -> None:
+    assert _alarm_error(monkeypatch, failure).translation_key == "alarm_result_unknown"
+
+
+def test_create_alarm_body_read_failure_is_result_unknown(monkeypatch: pytest.MonkeyPatch) -> None:
+    class _Broken(_FakeResponse):
+        async def iter_chunked(self, size: int) -> Any:
+            raise aiohttp.ClientPayloadError("abgebrochen")
+            yield b""
+
+    error = _alarm_error(monkeypatch, _Broken(201, {"mission_id": "m", "action": "created"}))
+    assert error.translation_key == "alarm_result_unknown"
+
+
+def test_create_alarm_mission_id_may_be_null(monkeypatch: pytest.MonkeyPatch) -> None:
+    result, _ = _alarm_call(
+        monkeypatch, _FakeResponse(200, {"success": True, "mission_id": None, "action": "already_exists"})
+    )
+    assert result == {"mission_id": None, "action": "already_exists"}
+
+
+def test_create_alarm_auto_request_id_from_context_and_explicit_wins(monkeypatch: pytest.MonkeyPatch) -> None:
+    ok = {"mission_id": "m", "action": "created"}
+    _, requests = _alarm_call(monkeypatch, _FakeResponse(201, ok))
+    assert requests[0]["json"]["request_id"] == "ctx-1"
+    _, requests = _alarm_call(monkeypatch, _FakeResponse(201, ok), {"request_id": "eigene"})
+    assert requests[0]["json"]["request_id"] == "eigene"
+
+
+def test_create_alarm_restricted_option_uses_remaining_department_as_default(monkeypatch: pytest.MonkeyPatch) -> None:
+    departments = [{"slug": "a", "name": "A"}, {"slug": "b", "name": "B"}]
+    _, requests = _alarm_call(
+        monkeypatch,
+        _FakeResponse(201, {"mission_id": "m", "action": "created"}),
+        departments=departments,
+        options={"departments": ["b"]},
+    )
+    assert requests[0]["json"]["department"] == "b"
+
+
+def test_create_alarm_rejects_department_deselected_in_options_locally(monkeypatch: pytest.MonkeyPatch) -> None:
+    departments = [{"slug": "a", "name": "A"}, {"slug": "b", "name": "B"}]
+    requests: list[Any] = []
+    with pytest.raises(services.ServiceValidationError) as err:
+        _, requests = _alarm_call(
+            monkeypatch,
+            _FakeResponse(201, {"mission_id": "m", "action": "created"}),
+            {"department": "a"},
+            departments=departments,
+            options={"departments": ["b"]},
+        )
+    assert err.value.translation_key == "alarm_department_not_allowed"
+    assert requests == []
+
+
+def test_create_alarm_401_starts_reauth(monkeypatch: pytest.MonkeyPatch) -> None:
+    entries: list[Any] = []
+    assert _alarm_error(monkeypatch, _FakeResponse(401, {}), entry_out=entries).translation_key == "alarm_auth_failed"
+    entries[0].async_start_reauth.assert_called_once()
+
+
+def test_create_alarm_non_latin1_password_is_auth_failure(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(services, "BasicAuth", MagicMock(side_effect=UnicodeEncodeError("latin-1", "ß€", 1, 2, "x")))
+    entries: list[Any] = []
+    error = _alarm_error(monkeypatch, _FakeResponse(201, {}), entry_out=entries)
+    assert error.translation_key == "alarm_auth_failed"
+    entries[0].async_start_reauth.assert_called_once()
+
+
+def test_create_alarm_service_registered_with_optional_response() -> None:
+    hass = MagicMock()
+    services.async_setup_services(hass)
+    args, kwargs = hass.services.async_register.call_args
+    assert args[:2] == ("resqio", "create_alarm")
+    assert kwargs["supports_response"] is services.SupportsResponse.OPTIONAL
+
+
+def test_create_alarm_schema_limits_lengths() -> None:
+    with pytest.raises(services.vol.Invalid):
+        services.SERVICE_SCHEMA({"keyword": "x" * 101})
+    assert services.SERVICE_SCHEMA({"location": "x" * 255})["location"] == "x" * 255
+
+
+def _entries_hass(*entries: Any) -> Any:
+    hass = MagicMock()
+    hass.config_entries.async_entries.return_value = list(entries)
+    return hass
+
+
+def test_create_alarm_entry_resolution() -> None:
+    def loaded(entry_id: str) -> Any:
+        return SimpleNamespace(entry_id=entry_id, state=services.ConfigEntryState.LOADED, runtime_data=object())
+
+    with pytest.raises(services.ServiceValidationError) as none_err:
+        services._resolve_entry(_entries_hass(), None)
+    assert none_err.value.translation_key == "alarm_no_entry"
+    with pytest.raises(services.ServiceValidationError) as many_err:
+        services._resolve_entry(_entries_hass(loaded("a"), loaded("b")), None)
+    assert many_err.value.translation_key == "alarm_multiple_entries"
+    assert services._resolve_entry(_entries_hass(loaded("a"), loaded("b")), "b").entry_id == "b"
+    with pytest.raises(services.ServiceValidationError) as unknown_err:
+        services._resolve_entry(_entries_hass(loaded("a")), "zzz")
+    assert unknown_err.value.translation_key == "alarm_entry_not_found"
+    assert services._resolve_entry(_entries_hass(loaded("a")), "").entry_id == "a"

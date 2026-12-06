@@ -306,6 +306,89 @@
     },
     "auth_failed": {
       "message": "The RESQIO access was rejected. Please pair again."
+    },
+    "alarm_no_entry": {
+      "message": "No loaded RESQIO entry found. Please set up the integration."
+    },
+    "alarm_entry_not_found": {
+      "message": "The given RESQIO entry is unknown or not loaded."
+    },
+    "alarm_multiple_entries": {
+      "message": "There are several RESQIO entries. Please provide \"config_entry_id\"."
+    },
+    "alarm_no_server_url": {
+      "message": "No server address is stored for this entry. Please pair again."
+    },
+    "alarm_department_required": {
+      "message": "The access belongs to several fire departments. Please provide the department code (\"department\")."
+    },
+    "alarm_access_not_allowed": {
+      "message": "This access may not create alarms. In RESQIO under Enterprise, Home Assistant, set \"May create alarms\"."
+    },
+    "alarm_department_not_allowed": {
+      "message": "This access is not released for the given fire department."
+    },
+    "alarm_department_disabled": {
+      "message": "\"Alarm from Home Assistant\" is not enabled for this fire department in RESQIO."
+    },
+    "alarm_disabled": {
+      "message": "Alarming from Home Assistant is not enabled in RESQIO."
+    },
+    "alarm_forbidden": {
+      "message": "RESQIO rejected the alarm."
+    },
+    "alarm_auth_failed": {
+      "message": "RESQIO rejected the access data. Please pair the integration again."
+    },
+    "alarm_rate_limited": {
+      "message": "Too many attempts. Please try again later."
+    },
+    "alarm_server_error": {
+      "message": "The RESQIO server reports an error. Please try again later."
+    },
+    "alarm_cannot_connect": {
+      "message": "The RESQIO server cannot be reached."
+    },
+    "alarm_invalid_response": {
+      "message": "Invalid response from the RESQIO server."
+    },
+    "alarm_failed": {
+      "message": "RESQIO did not accept the alarm (status {status})."
+    },
+    "alarm_result_unknown": {
+      "message": "Result unknown: RESQIO's answer was missing or cut off. The mission may have been created. Please check in RESQIO."
+    }
+  },
+  "services": {
+    "create_alarm": {
+      "name": "Create alarm in RESQIO",
+      "description": "Creates a mission (alarm) in RESQIO. If keyword and text are missing, RESQIO uses the defaults stored for the fire department. Returns the mission ID.",
+      "fields": {
+        "config_entry_id": {
+          "name": "RESQIO entry",
+          "description": "Only needed if several RESQIO entries are set up."
+        },
+        "department": {
+          "name": "Department code",
+          "description": "Code of the fire department. Only needed if the access has several departments."
+        },
+        "keyword": {
+          "name": "Keyword",
+          "description": "Mission keyword (at most 100 characters). Empty: the department's default keyword."
+        },
+        "text": {
+          "name": "Message text",
+          "description": "Free text for the mission (at most 1000 characters). Empty: the department's default text."
+        },
+        "location": {
+          "name": "Location",
+          "description": "Place or address (at most 255 characters)."
+        },
+        "request_id": {
+          "name": "Request ID",
+          "description": "Key against double triggering (at most 100 characters). The same value never creates a second mission, so it must be unique per trigger; a fixed value blocks all further alarms. Without a value, the ID of this service call is used."
+        }
+      }
     }
   }
 }

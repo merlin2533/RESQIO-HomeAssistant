@@ -186,5 +186,10 @@
         "default": "mdi:cctv"
       }
     }
+  },
+  "services": {
+    "create_alarm": {
+      "service": "mdi:alarm-light"
+    }
   }
 }
