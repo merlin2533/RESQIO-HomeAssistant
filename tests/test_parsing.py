@@ -675,7 +675,11 @@ def test_every_translation_key_has_a_name() -> None:
     }
     for name in ("strings.json", "translations/de.json", "translations/en.json"):
         translations = json.loads((base / name).read_text(encoding="utf-8"))
-        names = {key for platform in translations["entity"].values() for key in platform} | set(translations["issues"])
+        names = (
+            {key for platform in translations["entity"].values() for key in platform}
+            | set(translations["issues"])
+            | set(translations.get("exceptions", {}))
+        )
         assert used - names == set(), name
 
 
@@ -805,3 +809,36 @@ def test_restricted_to_is_optional_and_never_adds_departments() -> None:
     assert [d.slug for d in only.departments] == ["a", "c"]  # Reihenfolge des Servers
     assert only.topic_filters() == ["HomeAssistant/a/#", "HomeAssistant/c/#"]
     assert [d.slug for d in base.restricted_to(["b", "zzz"]).departments] == ["b"]
+
+
+def test_server_contract_every_topic_is_understood() -> None:
+    """Golden-File des Servers (tests/fixtures/ha-bridge-contract.json): jedes Topic muss einer Art zugeordnet und lesbar sein."""
+    fixture = Path(__file__).resolve().parent / "fixtures" / "ha-bridge-contract.json"
+    messages = json.loads(fixture.read_text(encoding="utf-8"))
+    assert len(messages) > 40
+    kinds: set[p.Kind] = set()
+    for message in messages:
+        reading = p.decode_reading("HomeAssistant", message["topic"], message["payload"].encode("utf-8"), True)
+        assert reading is not None, message["topic"]
+        assert reading.value is not None, f"nicht lesbar: {message['topic']} = {message['payload'][:80]}"
+        kinds.add(reading.kind)
+    # Alles, was die Integration versteht, kommt im Vertrag vor (ausser dem nicht retained Ereignis und den Diagnose-Arten).
+    expected = set(p.Kind) - {p.Kind.ALARM_EVENT, p.Kind.MAINTENANCE_CATEGORY}
+    assert expected - kinds == set(), f"nicht im Vertrag: {sorted(k.value for k in expected - kinds)}"
+
+
+def test_version_handshake() -> None:
+    info = p.parse_bridge_info('{"protocol": 2, "min_integration": "1.1.1", "server_version": "8.5.180"}')
+    assert info == {"protocol": 2, "min_integration": "1.1.1", "server_version": "8.5.180"}
+    assert p.parse_bridge_info("kaputt") is None
+    assert p.parse_bridge_info('{"protocol": 0}') is None
+    assert p.parse_bridge_info('{"protocol": 3, "min_integration": "murks"}')["min_integration"] is None
+    assert p.version_tuple("1.2.10") > p.version_tuple("1.2.9") and p.version_tuple("x") == ()
+    assert p.compatibility_issue(info, "1.1.0") == "integration_outdated"
+    assert p.compatibility_issue(info, "1.1.1") is None
+    assert (
+        p.compatibility_issue({"protocol": 3, "min_integration": None, "server_version": None}, "9.9.9")
+        == "server_newer"
+    )
+    assert p.compatibility_issue(None, "1.0.0") is None
+    assert p.compatibility_issue(info, "") is None  # unbekannte eigene Version: fail-open

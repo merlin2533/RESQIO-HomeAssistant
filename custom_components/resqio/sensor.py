@@ -222,21 +222,15 @@ def _build(hub: ResqioHub, slug: str, key: str, kind: Kind, ident: str) -> list[
                     hub,
                     slug,
                     key,
-                    _field("text"),
-                    field="text",
-                    translation_key="last_text",
-                    icon="mdi:text-box-outline",
-                ),
-                ResqioSensor(
-                    hub,
-                    slug,
-                    key,
                     _field("alarm_time"),
                     field="alarm_time",
                     translation_key="last_alarm_time",
                     device_class=SensorDeviceClass.TIMESTAMP,
                 ),
             ]
+
+        case Kind.ALARM_LAST_TEXT:
+            return [ResqioSensor(hub, slug, key, _identity, translation_key="last_text", icon="mdi:text-box-outline")]
 
         case Kind.ALARM_VEHICLES_ALERTED:
             return [

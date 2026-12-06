@@ -2,7 +2,21 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 DOMAIN = "resqio"
+
+
+def _read_version() -> str:
+    try:
+        return str(json.loads((Path(__file__).parent / "manifest.json").read_text(encoding="utf-8")).get("version", ""))
+    except (OSError, ValueError):
+        return ""
+
+
+# Installierte Version der Integration (fuer den Versions-Handshake mit dem Server).
+INTEGRATION_VERSION = _read_version()
 MANUFACTURER = "RESQIO"
 MODEL = "Feuerwehr-Zugang"
 

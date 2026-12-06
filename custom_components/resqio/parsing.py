@@ -102,11 +102,13 @@ class Kind(StrEnum):
     ALARM_VEHICLE_COUNT = "alarm_vehicle_count"
     ALARM_VEHICLES_ALERTED = "alarm_vehicles_alerted"
     ALARM_LAST = "alarm_last"
+    ALARM_LAST_TEXT = "alarm_last_text"
     EXERCISES_UPCOMING = "exercises_upcoming"
     DEADLINE = "deadline"
     CAMERA = "camera"
     VEHICLE_ALERTED = "vehicle_alerted"
     STATISTIC = "statistic"
+    BRIDGE_INFO = "bridge_info"
     VEHICLE_LAST = "vehicle_last"
     VEHICLE_FMS = "vehicle_fms"
     PERSONNEL = "personnel"
@@ -191,10 +193,14 @@ def classify_path(parts: tuple[str, ...]) -> tuple[Kind, str] | None:
             return Kind.ALARM_VEHICLES_ALERTED, ""
         case ("alarm", "last"):
             return Kind.ALARM_LAST, ""
+        case ("alarm", "last_text"):
+            return Kind.ALARM_LAST_TEXT, ""
         case ("exercises", "upcoming"):
             return Kind.EXERCISES_UPCOMING, ""
         case ("cameras", slot) if slot.isdigit() and 1 <= int(slot) <= 10:
             return Kind.CAMERA, slot
+        case ("bridge", "info"):
+            return Kind.BRIDGE_INFO, ""
         case ("statistics", name) if name in STATISTICS_KEYS:
             return Kind.STATISTIC, name
         case ("deadlines", name) if name in DEADLINE_KEYS:
@@ -277,11 +283,13 @@ def parse_value(kind: Kind, text: str) -> Any:
             return parse_count(text)
         case Kind.CAMERA:
             return parse_camera(text)
+        case Kind.BRIDGE_INFO:
+            return parse_bridge_info(text)
         case Kind.VEHICLE_ALERTED:
             return _parse_bool_word(text, "true", "false")
         case Kind.VEHICLE_LAST:
             return parse_alarm_active(text)
-        case Kind.ALARM_LOCATION | Kind.ALARM_TEXT:
+        case Kind.ALARM_LOCATION | Kind.ALARM_TEXT | Kind.ALARM_LAST_TEXT:
             return _clean_text(text)
         case Kind.ALARM_EVENT:
             word = text.strip().lower()
@@ -1013,3 +1021,44 @@ def count_today(item_lists: Iterable[list[dict[str, Any]] | None], today: Any, t
             if isinstance(start, datetime) and start.astimezone(tz).date() == today:
                 total += 1
     return total
+
+
+# --------------------------------------------------------------------------- Versions-Handshake
+
+# Protokollstand der Topics, den diese Integration versteht (der Server meldet seinen in `bridge/info`).
+SUPPORTED_PROTOCOL = 2
+
+
+def parse_bridge_info(text: str) -> dict[str, Any] | None:
+    """`{"protocol": 2, "min_integration": "1.1.1", "server_version": "8.5.180"}` (Versions-Handshake des Servers)."""
+    data = _load_json_dict(text)
+    if data is None:
+        return None
+    protocol = _as_int(data.get("protocol"))
+    if protocol is None or protocol < 1:
+        return None
+    minimum = str(data.get("min_integration") or "").strip()
+    return {
+        "protocol": protocol,
+        "min_integration": minimum if version_tuple(minimum) else None,
+        "server_version": _short(_clean_text(str(data.get("server_version") or "")), 32) or None,
+    }
+
+
+def version_tuple(text: str | None) -> tuple[int, ...]:
+    """`"1.2.3"` -> (1, 2, 3); ungueltig -> ()."""
+    match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", (text or "").strip())
+    return tuple(int(part) for part in match.groups()) if match else ()
+
+
+def compatibility_issue(info: dict[str, Any] | None, installed: str, supported: int = SUPPORTED_PROTOCOL) -> str | None:
+    """`integration_outdated`, `server_newer` oder None (kompatibel oder unbekannt: fail-open)."""
+    if not info:
+        return None
+    minimum = version_tuple(info.get("min_integration"))
+    have = version_tuple(installed)
+    if minimum and have and have < minimum:
+        return "integration_outdated"
+    if int(info.get("protocol") or 0) > supported:
+        return "server_newer"
+    return None

@@ -30,7 +30,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry[ResqioHub]) 
     try:
         settings = ConnectionSettings.from_entry_data(entry.data).restricted_to(entry.options.get(CONF_DEPARTMENTS))
     except InvalidSettings as err:
-        raise ConfigEntryError(f"Gespeicherte Zugangsdaten sind ungueltig ({err.key})") from err
+        raise ConfigEntryError(
+            translation_domain=DOMAIN, translation_key="invalid_settings", translation_placeholders={"key": err.key}
+        ) from err
 
     def _start_reauth() -> None:
         # Nach dem Setup: Anmeldeablehnung im laufenden Betrieb fuehrt zur Neukopplung.
@@ -53,7 +55,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry[ResqioHub]) 
     await hub.async_wait_first_result(FIRST_CONNECT_WAIT_SECONDS)
     if hub.auth_failed:
         await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
-        raise ConfigEntryAuthFailed("Der RESQIO-Zugang wurde abgelehnt. Bitte neu koppeln.")
+        raise ConfigEntryAuthFailed(translation_domain=DOMAIN, translation_key="auth_failed")
     return True
 
 

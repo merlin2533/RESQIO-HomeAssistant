@@ -1,0 +1,194 @@
+[
+  {
+    "topic": "HomeAssistant/fw-nord/alarm/active",
+    "payload": "{\"keyword\":\"B3\",\"category\":\"einsatz\",\"alarm_time\":\"2026-11-01T09:55:00.000Z\"}"
+  },
+  {
+    "topic": "HomeAssistant/fw-nord/alarm/coordinates",
+    "payload": "{\"lat\":48.1,\"lon\":9.2}"
+  },
+  {
+    "topic": "HomeAssistant/fw-nord/alarm/last",
+    "payload": "{\"keyword\":\"B2\",\"category\":\"einsatz\",\"alarm_time\":\"2026-10-20T14:30:00.000Z\"}"
+  },
+  {
+    "topic": "HomeAssistant/fw-nord/alarm/last_text",
+    "payload": "Brand Scheune"
+  },
+  {
+    "topic": "HomeAssistant/fw-nord/alarm/location",
+    "payload": "Hauptstraße 1, Beispielstadt"
+  },
+  {
+    "topic": "HomeAssistant/fw-nord/alarm/state",
+    "payload": "alarm"
+  },
+  {
+    "topic": "HomeAssistant/fw-nord/alarm/text",
+    "payload": "Brand im Keller"
+  },
+  {
+    "topic": "HomeAssistant/fw-nord/alarm/vehicles/alerted",
+    "payload": "{\"count\":1,\"items\":[{\"id\":\"v1\",\"name\":\"1/44\"}]}"
+  },
+  {
+    "topic": "HomeAssistant/fw-nord/alarm/vehicles/count",
+    "payload": "1"
+  },
+  {
+    "topic": "HomeAssistant/fw-nord/availability",
+    "payload": "2026-11-01T10:00:00.000Z"
+  },
+  {
+    "topic": "HomeAssistant/fw-nord/bridge/info",
+    "payload": "{\"protocol\":2,\"min_integration\":\"1.1.1\",\"server_version\":null}"
+  },
+  {
+    "topic": "HomeAssistant/fw-nord/cameras/1",
+    "payload": "{\"slot\":1,\"name\":\"Hofeinfahrt\",\"type\":\"mjpeg\",\"url\":\"http://192.168.1.50/stream\"}"
+  },
+  {
+    "topic": "HomeAssistant/fw-nord/deadlines/loans_overdue",
+    "payload": "2"
+  },
+  {
+    "topic": "HomeAssistant/fw-nord/deadlines/maintenance_due_soon",
+    "payload": "4"
+  },
+  {
+    "topic": "HomeAssistant/fw-nord/deadlines/maintenance_overdue",
+    "payload": "1"
+  },
+  {
+    "topic": "HomeAssistant/fw-nord/deadlines/recalls_open",
+    "payload": "0"
+  },
+  {
+    "topic": "HomeAssistant/fw-nord/defects/open/by_category/c2",
+    "payload": "{\"name\":\"Schläuche\",\"count\":1}"
+  },
+  {
+    "topic": "HomeAssistant/fw-nord/defects/open/by_severity/hoch",
+    "payload": "1"
+  },
+  {
+    "topic": "HomeAssistant/fw-nord/defects/open/by_severity/kritisch",
+    "payload": "0"
+  },
+  {
+    "topic": "HomeAssistant/fw-nord/defects/open/by_severity/mittel",
+    "payload": "1"
+  },
+  {
+    "topic": "HomeAssistant/fw-nord/defects/open/by_severity/niedrig",
+    "payload": "0"
+  },
+  {
+    "topic": "HomeAssistant/fw-nord/defects/open/total",
+    "payload": "2"
+  },
+  {
+    "topic": "HomeAssistant/fw-nord/events/next",
+    "payload": "{\"id\":\"e1\",\"title\":\"Hauptübung\",\"type\":\"uebung\",\"start\":\"2026-11-05T18:00:00.000Z\",\"end\":\"2026-11-05T20:00:00.000Z\",\"location\":\"Halle\",\"registrations\":3}"
+  },
+  {
+    "topic": "HomeAssistant/fw-nord/events/upcoming",
+    "payload": "[{\"id\":\"e1\",\"title\":\"Hauptübung\",\"type\":\"uebung\",\"start\":\"2026-11-05T18:00:00.000Z\",\"end\":\"2026-11-05T20:00:00.000Z\",\"location\":\"Halle\",\"registrations\":3}]"
+  },
+  {
+    "topic": "HomeAssistant/fw-nord/exercises/upcoming",
+    "payload": "[{\"id\":\"e2\",\"title\":\"Hauptübung\",\"type\":\"uebung\",\"start\":\"2026-11-05T18:00:00.000Z\",\"end\":\"2026-11-05T20:00:00.000Z\",\"location\":\"Halle\",\"registrations\":3}]"
+  },
+  {
+    "topic": "HomeAssistant/fw-nord/gauges/pegel-a",
+    "payload": "{\"name\":\"Pegel A\",\"value\":142,\"unit\":\"cm\",\"measured_at\":\"2026-11-01T08:50:00.000Z\"}"
+  },
+  {
+    "topic": "HomeAssistant/fw-nord/maintenance/open/total",
+    "payload": "3"
+  },
+  {
+    "topic": "HomeAssistant/fw-nord/news/latest",
+    "payload": "[{\"id\":\"n1\",\"headline\":\"Neue Mannschaftskleidung\",\"summary\":\"Ab Montag\"}]"
+  },
+  {
+    "topic": "HomeAssistant/fw-nord/personnel/accepted",
+    "payload": "4"
+  },
+  {
+    "topic": "HomeAssistant/fw-nord/personnel/declined",
+    "payload": "0"
+  },
+  {
+    "topic": "HomeAssistant/fw-nord/personnel/pending",
+    "payload": "2"
+  },
+  {
+    "topic": "HomeAssistant/fw-nord/personnel/present",
+    "payload": "1"
+  },
+  {
+    "topic": "HomeAssistant/fw-nord/personnel/qual_atemschutz",
+    "payload": "3"
+  },
+  {
+    "topic": "HomeAssistant/fw-nord/personnel/qual_gruppenfuehrer",
+    "payload": "2"
+  },
+  {
+    "topic": "HomeAssistant/fw-nord/personnel/qual_maschinist",
+    "payload": "1"
+  },
+  {
+    "topic": "HomeAssistant/fw-nord/personnel/qual_zugfuehrer",
+    "payload": "1"
+  },
+  {
+    "topic": "HomeAssistant/fw-nord/personnel/tentative",
+    "payload": "1"
+  },
+  {
+    "topic": "HomeAssistant/fw-nord/reservations/all",
+    "payload": "[{\"id\":\"r1\",\"start\":\"2026-11-02T07:00:00.000Z\",\"end\":\"2026-11-02T11:00:00.000Z\"}]"
+  },
+  {
+    "topic": "HomeAssistant/fw-nord/reservations/vehicle/v1",
+    "payload": "[{\"id\":\"r1\",\"start\":\"2026-11-02T07:00:00.000Z\",\"end\":\"2026-11-02T11:00:00.000Z\"}]"
+  },
+  {
+    "topic": "HomeAssistant/fw-nord/roads/closures",
+    "payload": "[{\"name\":\"Hauptstraße\",\"start\":\"2026-11-01T07:00:00.000Z\",\"end\":\"2026-11-03T17:00:00.000Z\"}]"
+  },
+  {
+    "topic": "HomeAssistant/fw-nord/statistics/exercises_year",
+    "payload": "30"
+  },
+  {
+    "topic": "HomeAssistant/fw-nord/statistics/fire_watches_year",
+    "payload": "2"
+  },
+  {
+    "topic": "HomeAssistant/fw-nord/statistics/missions_year",
+    "payload": "12"
+  },
+  {
+    "topic": "HomeAssistant/fw-nord/vehicles/v1/alerted",
+    "payload": "true"
+  },
+  {
+    "topic": "HomeAssistant/fw-nord/vehicles/v1/fms",
+    "payload": "{\"fms\":3,\"name\":\"1/44\"}"
+  },
+  {
+    "topic": "HomeAssistant/fw-nord/vehicles/v2/alerted",
+    "payload": "false"
+  },
+  {
+    "topic": "HomeAssistant/fw-nord/vehicles/v2/fms",
+    "payload": "{\"name\":\"1/46\"}"
+  },
+  {
+    "topic": "HomeAssistant/fw-nord/vehicles/v2/last",
+    "payload": "{\"keyword\":\"H1\",\"alarm_time\":\"2026-10-20T12:30:00.000Z\"}"
+  }
+]
